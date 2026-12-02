@@ -135,6 +135,10 @@ pre.raw{background:#07090d;border:1px solid var(--line);border-radius:10px;paddi
 .meter div{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .3s}
 .meter.warn div{background:linear-gradient(90deg,var(--warn),#ff8a3d)}
 .meter.full div{background:var(--bad)}
+.manual{display:none;margin-top:12px;background:#101626;border:1px solid #2b3557;border-radius:10px;padding:12px}
+.manual ol{margin:6px 0 10px;padding-left:20px}
+.manual .links{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#modeSeg button{font-size:12.5px}
 .store-alert{display:none;background:#2a2213;border:1px solid #5d4a1f;color:#ffd99a;border-radius:9px;padding:9px 11px;font-size:13px;margin:8px 0}
 .store-alert.full{background:#2a1419;border-color:#5a2433;color:#ffc2cd}
 .hist{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
@@ -171,8 +175,9 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px 10px 26p
     <div class="card">
       <h2>Engine</h2>
       <div class="seg" id="modeSeg">
-        <button data-v="offline" class="on">⚡ Offline<br><small>no AI · no key · instant · free</small></button>
-        <button data-v="ai">✨ AI-powered<br><small>deeper · needs an API key</small></button>
+        <button data-v="offline" class="on">⚡ Offline<br><small>no AI · instant · free</small></button>
+        <button data-v="ai">✨ AI-powered<br><small>deepest · API key</small></button>
+        <button data-v="manual">📋 Copy-paste<br><small>deep · your AI app · no key</small></button>
       </div>
       <div class="mode-note" id="modeNote"></div>
       <h2 style="margin-top:18px">1 · Describe the agent</h2>
@@ -221,8 +226,25 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px 10px 26p
         <input id="q_tools" placeholder="e.g. Web search, Excel files, internal KPI dashboard">
       </details>
 
+      <details id="expertBox">
+        <summary>3 · Your expertise <span style="color:var(--muted)">(optional — biggest quality boost)</span> · <span id="exBadge" style="font-size:12px">none yet</span></summary>
+        <div class="hint">Professional skills are built from real knowledge. Anything you add here goes into the skill: your documents become house rules, your example becomes the model answer, and your interview answers become the agent's defaults and checks.</div>
+        <label for="refFiles">Reference files — standards, past deliverables, templates, style guides</label>
+        <input type="file" id="refFiles" multiple accept=".pdf,.docx,.pptx,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.log">
+        <div class="hint">PDF, Word, PowerPoint, text, Markdown, CSV, JSON, HTML. Text is read on your device; it is only sent to the AI you choose (AI-powered or Copy-paste engine). Up to ~400,000 characters in total.</div>
+        <div class="hint" id="refStatus"></div>
+        <div class="hist" id="refList" style="margin-top:6px"></div>
+        <label for="goldEx">Gold-standard example — paste one example of excellent output</label>
+        <textarea id="goldEx" rows="5" placeholder="e.g. your best RFP answer, a review report your director praised, a model test case…"></textarea>
+        <details style="margin-top:12px">
+          <summary>Expert interview — questions adapt to your brief</summary>
+          <div class="hint">Answer any you can, in your own words. Short answers with real numbers and names are best.</div>
+          <div id="interview"></div>
+        </details>
+      </details>
+
       <details id="modelBox" open>
-        <summary>2 · AI engine &amp; key</summary>
+        <summary>4 · AI engine &amp; key</summary>
         <label for="provider">Provider</label>
         <select id="provider">
           <optgroup label="Paid (your own API key)">
@@ -301,6 +323,24 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px 10px 26p
       <h2>Deep-thinking pipeline</h2>
       <div class="pipe" id="pipe"></div>
       <div class="console" id="console"><span class="me">› Ready.</span> Enter a brief and press “Forge skill”.</div>
+      <div class="manual" id="manualBox">
+        <div><b id="mStep">Step</b> <span class="hint" id="mSize"></span></div>
+        <ol class="hint">
+          <li>Tap <b>Copy prompt</b>.</li>
+          <li>Open your AI app, start a <b>new chat</b>, paste and send. (Use the best model you have, e.g. Claude Opus or Gemini Pro.)</li>
+          <li>When it finishes, use the AI's own <b>Copy</b> button under its reply. If it stops halfway, type “continue” and copy both parts.</li>
+          <li>Paste the answer below and tap <b>Continue</b>.</li>
+        </ol>
+        <div class="links">
+          <button class="btn sm teal" id="mCopyBtn">📋 Copy prompt</button>
+          <a class="btn sm" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude ↗</a>
+          <a class="btn sm" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a>
+          <a class="btn sm" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini ↗</a>
+        </div>
+        <textarea id="mAnswer" rows="6" placeholder="Paste the AI's full answer here"></textarea>
+        <div class="err-box" id="mWarn"></div>
+        <div class="actions" style="margin-top:8px"><button class="btn primary" id="mContinue">Continue ➜</button></div>
+      </div>
       <div class="hint" id="awakeHint">Tip: keep SkillForge open while it runs — the screen stays on automatically. If the connection drops, finished steps are saved and you can resume.</div>
       <div class="statusbar"><span>Step: <b id="stStep">—</b></span><span>Elapsed: <b id="stTime">0s</b></span><span>Output so far: <b id="stChars">0</b> chars</span></div>
     </div>
@@ -311,6 +351,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px 10px 26p
         <button class="tab" data-t="files">Files</button>
         <button class="tab" data-t="raw">Raw SKILL.md</button>
         <button class="tab" data-t="review">Quality review</button>
+        <button class="tab" data-t="research">Research</button>
         <button class="tab" data-t="analysis">Deep analysis</button>
         <button class="tab" data-t="design">Design</button>
       </div>
@@ -1137,7 +1178,9 @@ function analyseBrief(brief, ctx){
 }
 
 /* ---------- assembly ---------- */
-function buildOffline(s, answers){
+function buildOffline(s, answers, ex){
+  ex=ex||{interview:[],gold:"",refs:[]};
+  const ivA=(ex.interview||[]).filter(x=>x.a), gold=(ex.gold||"").trim(), refs=ex.refs||[];
   const A=analyseBrief(s.brief,s.ctx);
   const P=A.primary.a, secs=A.secondary.map(x=>x.a), doms=A.doms.map(x=>x.d);
   const q=Object.assign({audience:"",format:"",tone:"",standards:"",include:"",avoid:"",tools:"",length:""},answers||{});
@@ -1201,6 +1244,8 @@ function buildOffline(s, answers){
   push("","Ask at most 3 questions, all in one message, and only when a wrong assumption would be costly. Otherwise use the defaults above and state them in one line.","");
   if(toolList.length) push("## Tools and resources available",...toolList.map(t=>`- ${t}`),"Use them where they raise accuracy; say when a needed tool is unavailable.","");
 
+  if(ivA.length) push("## Your organisation's practice (from the expert interview — overrides general guidance)",...ivA.map(x=>`- **${x.q}** ${x.a.replace(/\s*\n\s*/g," ")}`),"Treat these answers as binding defaults, rules and quality criteria. Where they conflict with anything else in this skill, follow them.","");
+  if(refs.length) push("## Your organisation's documents",`The user supplied ${refs.length} reference document${refs.length>1?"s":""}: ${refs.map(f=>"`"+f.name+"`").join(", ")}. Their rules, definitions, numbers and templates are authoritative and override general guidance.`+(single?" Their text is included in the section “House knowledge” below.":` Read \`${R}house-knowledge.md\` before substantive work, and cite the document when you apply one of its rules.`),"");
   push("## Workflow",...P.workflow.map(([t,d],i)=>`${i+1}. **${t}.** ${d}`));
   if(secs.length) push("",`Also apply ${secs.map(x=>x.label.toLowerCase()).join(" and ")} practice where relevant: `+secs.map(x=>x.workflow.slice(0,3).map(w=>w[0].toLowerCase()).join(", ")).join("; ")+".");
   push("");
@@ -1239,6 +1284,10 @@ function buildOffline(s, answers){
     push("## Examples",`See \`${R}examples.md\` for a worked example of excellent vs weak output. Read it the first time you use this skill and whenever you are unsure of the expected standard.`,"");
   }
 
+  if(ivA.length) checks.push("Follows every point in “Your organisation's practice”");
+  if(refs.length) checks.push("Applies the rules in the user's documents and cites the document used");
+  if(gold) checks.push("Matches the structure, depth and tone of the gold-standard example");
+  if(single && gold) push("## Gold-standard example (from the user) — match this standard","Study this real example of excellent output. Match its structure, depth, specificity and tone.","","````text",gold,"````","");
   push("## Self-review checklist (run before every delivery)",...uniq(checks).map(c=>`- [ ] ${c}`),"");
   push("## Iteration protocol",...UNIVERSAL.iteration,"");
   push("### Quality rubric (score 1–10 each; deliver only when all ≥ 8 or explain why not)");
@@ -1251,6 +1300,12 @@ function buildOffline(s, answers){
       `| \`${R}checklists.md\` | During the self-review and critique steps |`,
       `| \`evals/test-prompts.md\` | When testing or improving this skill |`,"");
   }
+  if(single && refs.length){
+    let budget=40000; push("## House knowledge (from your documents)","Authoritative. Follow these rules, definitions and numbers; cite the document when you apply them.","");
+    refs.forEach(f=>{ if(budget<=0) return; const t=f.text.slice(0,budget); budget-=t.length; push(`### ${f.name}`,"````text",t+(t.length<f.text.length?"\n… (trimmed)":""),"````",""); });
+  }
+  if(!single && (refs.length||ivA.length)) L.splice(L.indexOf("| `evals/test-prompts.md` | When testing or improving this skill |"),0,`| \`${R}house-knowledge.md\` | Always, before substantive work — your organisation's rules override general guidance |`);
+  if(!single && gold) L.splice(L.indexOf("| `evals/test-prompts.md` | When testing or improving this skill |"),0,"| `references/examples.md` → Gold-standard example | Before drafting — match its structure and depth |");
   const files=[{path:"SKILL.md",content:L.join("\n").replace(/\n{3,}/g,"\n\n")+"\n"}];
 
   if(!single){
@@ -1279,9 +1334,19 @@ function buildOffline(s, answers){
 
     /* ---------- references/examples.md ---------- */
     const E=[`# Worked examples — ${title}`,"","Study the contrast. The difference between excellent and weak is almost always specificity, evidence and structure — not length.",""];
+    if(gold) E.push("## Gold-standard example (from the user) — the bar to meet","This is a real example of excellent output from the user's organisation. Match its structure, depth, specificity and tone in every deliverable.","","````text",gold,"````","");
     [P,...secs].forEach((x,i)=>{ E.push(`## Example ${i+1}${i?` (${x.label})`:""}`,`**Request:** ${x.example.input}`,"","**Excellent response contains:**",...x.example.good.map(g=>`- ${g}`),"",`**Weak response:** ${x.example.weak}`,"",`**Why it fails:** ${x.example.why}`,""); });
     E.push("## Applying this to your task",`For “${task}”: before delivering, compare your draft with the excellent column above. If your draft resembles the weak example in any way (vague, unquantified, generic, missing the ask), revise it.`);
     files.push({path:"references/examples.md",content:E.join("\n")+"\n"});
+
+    /* ---------- references/house-knowledge.md ---------- */
+    if(refs.length||ivA.length){
+      const H=[`# House knowledge — ${title}`,"","Read this before substantive work. It holds the user's own rules and documents. They are authoritative: where they conflict with general guidance, follow them, and cite the source when you apply a rule.",""];
+      if(ivA.length) H.push("## Expert interview — how this organisation works",...ivA.map(x=>`### ${x.q}\n${x.a}\n`),"");
+      let budget=150000;
+      refs.forEach((f,i)=>{ if(budget<=0){ H.push(`## Document ${i+1}: ${f.name}`,"(Not included — size limit reached. Ask the user for this document if needed.)",""); return; } const t=f.text.slice(0,budget); budget-=t.length; H.push(`## Document ${i+1}: ${f.name}`,"````text",t+(t.length<f.text.length?"\n… (trimmed)":""),"````",""); });
+      files.push({path:"references/house-knowledge.md",content:H.join("\n")+"\n"});
+    }
 
     /* ---------- references/checklists.md ---------- */
     const C=[`# Checklists — ${title}`,"","## Pre-delivery checklist",...uniq(checks).map(c=>`- [ ] ${c}`),"","## All failure modes and countermeasures","| Failure mode | Countermeasure |","|---|---|",...fails.map(([f,c])=>`| ${f} | ${c} |`),"","## Edge cases",...edges.map(e=>`- ${e}`),"","## Critique prompt (use on your own draft)","> Act as a demanding "+P.role+". Score this draft 1–10 on: "+UNIVERSAL.rubric.map(r=>r[0].toLowerCase()).join(", ")+". List the 3 most important weaknesses, each with the exact fix. Be strict: 8 is good, 9+ is rare."];
@@ -1300,15 +1365,15 @@ function buildOffline(s, answers){
   const clamp=v=>Math.max(1,Math.min(10,Math.round(v)));
   const sc={
     trigger: clamp(7 + (A.primary.score>0?1:0) + (task.length>50?1:0) + (doms.length?1:0)),
-    depth: clamp(5 + (P.id!=="general"?1:0) + doms.length + (stdList.length?2:0) + (secs.length?1:0)),
+    depth: clamp(5 + (P.id!=="general"?1:0) + doms.length + (stdList.length?2:0) + (secs.length?1:0) + (refs.length?2:0) + (ivA.length>=3?1:0)),
     actionability: clamp(P.id==="general"?7:9),
     output_spec: clamp(6 + (q.format||A.fmt?1:0) + (q.length?1:0) + (audience?1:0) + (q.tone?1:0)),
     failure_modes: clamp(8 + (avoidList.length?1:0) + (secs.length?1:0)),
     edge_cases: clamp(7 + (doms.length?1:0) + (avoidList.length?1:0)),
     self_check: clamp(9 + (incList.length?1:0)),
-    examples: clamp(P.id==="general"?5:7 + (single?0:1)),
+    examples: clamp((P.id==="general"?5:7 + (single?0:1)) + (gold?2:0)),
     structure: clamp(single?8:9),
-    specificity: clamp(4 + Math.min(5,filled) + (task.length>60?1:0))
+    specificity: clamp(4 + Math.min(5,filled) + (task.length>60?1:0) + Math.min(3,Math.floor(ivA.length/2)) + (refs.length?1:0) + (gold?1:0))
   };
   const improvements=[];
   if(sc.specificity<8) improvements.push({where:"Refine details",issue:"Few specifics provided, so parts of the skill use general defaults.",fix:"Fill in audience, format, standards, must-include and must-avoid, then forge again."});
@@ -1316,7 +1381,8 @@ function buildOffline(s, answers){
   if(!audience) improvements.push({where:"Refine details › Audience",issue:"Audience not detected.",fix:"Say who reads the agent's output (e.g. CTO, field engineers, customers)."});
   if(P.id==="general") improvements.push({where:"Brief",issue:"The brief did not match a specialised agent type, so a general expert template was used.",fix:"Use words that describe the job (e.g. review, write, analyse, test, plan, design) — or use AI mode for full customisation."});
   if(!incList.length) improvements.push({where:"Refine details › Must include",issue:"No must-have elements specified.",fix:"List anything every output must contain."});
-  improvements.push({where:"Whole skill",issue:"Offline mode uses a built-in expert library; domain facts specific to your organisation are not included.",fix:"Add your own facts in Extra context, or press “✨ Improve with AI” if you have a key."});
+  if(!refs.length&&!gold&&ivA.length<3) improvements.unshift({where:"Your expertise",issue:"No reference files, gold example or interview answers were given, so the skill relies on the general library.",fix:"Open “3 · Your expertise”: add your standards/templates, paste one excellent example, and answer the interview. This is the biggest quality boost."});
+  improvements.push({where:"Whole skill",issue:"Offline mode cannot research or write new domain content.",fix:"For professional depth use the AI-powered or Copy-paste engine, or press “✨ Improve with AI”."});
   const vals=Object.values(sc); const overall=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10);
 
   /* ---------- analysis + design write-ups ---------- */
@@ -1334,7 +1400,7 @@ function buildOffline(s, answers){
 </script>
 <script>
 "use strict";
-const VERSION = "v1.4.1";
+const VERSION = "v1.5.0";
 
 /* ============================================================
    PROMPTS — the "deep thinking" engine
@@ -1368,39 +1434,75 @@ const FILE_FORMAT = `OUTPUT FORMAT — STRICT. Emit every file in this exact wra
 <<<END FILE>>>
 Emit SKILL.md first.`;
 
+const GENERIC_RULES = `ZERO-GENERIC RULE. A sentence is GENERIC if it could be pasted unchanged into a skill for a different profession (e.g. "ensure quality", "follow best practices", "be thorough", "consider relevant stakeholders", "use appropriate tools", "communicate effectively", "leverage data", "as needed"). Generic sentences are forbidden. Replace each one with the specific method, named standard/clause, formula, threshold, number, tool, template, artifact or worked example that a senior practitioner in THIS field would actually use.`;
+
+function expertiseBlock(s){
+  let out="";
+  const a=s.answers||{}, labels={audience:"Who reads the output",format:"Output format",tone:"Tone",length:"Length",standards:"Standards/frameworks to follow",include:"Every output must include",avoid:"Never do",tools:"Tools/data the agent can use"};
+  const req=Object.keys(labels).filter(k=>a[k]).map(k=>`- ${labels[k]}: ${a[k]}`);
+  if(req.length) out+=`\nUSER REQUIREMENTS (mandatory — build them into the skill):\n${req.join("\n")}\n`;
+  const iv=(s.interview||[]).filter(x=>x.a);
+  if(iv.length) out+=`\nEXPERT INTERVIEW — the user's own professional practice (highest-priority knowledge; preserve their specifics, numbers and wording):\n${iv.map(x=>`Q: ${x.q}\nA: ${x.a}`).join("\n\n")}\n`;
+  if(s.gold) out+=`\nGOLD-STANDARD EXAMPLE supplied by the user (this is what excellent output looks like in their world — match its structure, depth, tone and level of specificity; include it, lightly anonymised if needed, as the model answer in the examples):\n"""${s.gold}"""\n`;
+  if(s.digest) out+=`\nEXPERT KNOWLEDGE BRIEF (from the research step — use these specifics; do not contradict them):\n"""${s.digest}"""\n`;
+  return out;
+}
 function briefBlock(s){
   return `USER BRIEF:\n"""${s.brief}"""\n` +
     (s.ctx ? `\nEXTRA CONTEXT FROM USER:\n"""${s.ctx}"""\n` : "") +
+    expertiseBlock(s) +
     `\nPACKAGE STYLE: ${s.pkg === "single" ? "Single file — everything must live inside SKILL.md (no reference files). Make SKILL.md complete and self-sufficient; it may be long (up to ~900 lines)." : "Full package — SKILL.md (lean, operational, ideally under ~500 lines) + references/*.md files holding deep knowledge, templates and examples + evals/test-prompts.md."}\n`;
+}
+
+function pResearch(s, refsText){
+  const s2={...s, digest:""};
+  return `${briefBlock(s2)}
+${refsText ? `\nREFERENCE MATERIALS UPLOADED BY THE USER (their organisation's own documents — the most authoritative source):\n${refsText}\n` : ""}
+TASK: Produce an EXPERT KNOWLEDGE BRIEF that a skill author will use to make this skill professional-grade instead of generic. Write as the most senior practitioner in this field. Dense bullets, no preamble. Mark anything you are not certain is current or correct with [VERIFY].
+
+## A. Domain knowledge a top practitioner carries
+1. Standards, specifications, regulations and frameworks — with exact identifiers (document numbers, clause/section numbers, version or release) and what each requires in practice.
+2. Formulas and calculations — written out with every variable defined and units.
+3. Thresholds, targets and benchmarks — concrete numbers and what is good / acceptable / bad.
+4. Glossary — 20+ terms of art with precise one-line definitions.
+5. Practitioner heuristics — 15+ rules of thumb experts use that juniors don't know.
+6. Tools, data sources and artefacts the job uses (templates, matrices, logs, dashboards).
+7. Typical deliverable structures in this field (real section names, tables, fields).
+8. The 10 most common professional mistakes and how experts catch them.
+${refsText ? `
+## B. Digest of the user's reference materials
+For each document: its purpose; every rule, requirement, definition, number, template, field list and terminology it contains that the agent must follow. Preserve exact wording for rules and exact figures. Cite the file name for each item. Note conflicts between documents.` : ""}
+${s.gold ? `
+## C. What the gold-standard example teaches
+Its structure (section by section), level of detail, tone, formatting conventions, the specific moves that make it excellent, and a reusable template derived from it.` : ""}
+${(s.interview||[]).some(x=>x.a) ? `
+## D. The user's own practice
+Turn the interview answers into explicit rules, defaults, thresholds and checks the agent must follow.` : ""}`;
 }
 
 function pAnalysis(s){
   return `${briefBlock(s)}
-TASK: Before any skill is written, perform a DEEP ANALYSIS. Think like the world's leading expert in this field. Work through every heading with dense, specific substance (bullets; name real frameworks, standards, metrics, tools, laws, formulas where relevant). No preamble, no conclusion.
+TASK: Before any skill is written, perform a DEEP ANALYSIS. Think like the world's leading expert in this field and build on the expert knowledge brief and the user's own practice above. Work through every heading with dense, specific substance (bullets; name real frameworks, standards, metrics, tools, laws, formulas). No preamble, no conclusion.
 
 ## 1. Goal decoding
 What the user literally asked; what they actually need; the job-to-be-done; who consumes the agent's output and what they do with it next.
 ## 2. The expert persona
-Who is the best human at this job? Their mental models, heuristics, vocabulary, quality standards. List 8+ specific things that separate expert output from novice/average AI output.
+Who is the best human at this job? Their mental models, heuristics, vocabulary, quality standards. List 10+ specific things that separate expert output from average AI output in THIS field.
 ## 3. Inputs the agent will receive
-Typical inputs and their variations; incomplete or ambiguous inputs; what the agent must ask about vs. sensible defaults it may assume (state the defaults).
+Typical inputs and their variations; incomplete or ambiguous inputs; what to ask vs. defaults to assume (state the defaults).
 ## 4. Outputs
-Formats, structure, length, tone, audience. Describe concretely what an EXCELLENT output looks like versus an average one.
-## 5. Domain knowledge the agent must carry
-The essential facts, frameworks, standards, taxonomies, formulas, regulations, benchmarks and best practices. Be specific and accurate. Flag anything time-sensitive the agent must verify.
-## 6. Expert process
-The step-by-step method an expert follows, including the planning step, decision points, and quality gates.
-## 7. Failure modes
-At least 10 likely ways an AI agent would produce mediocre, wrong, unsafe or generic output here — and the concrete countermeasure for each.
-## 8. Edge cases & boundaries
-When the skill should NOT apply; ethical, legal, safety, privacy or confidentiality limits; when to stop and escalate to a human.
-## 9. Tools & resources
-Tools, data sources, scripts, calculators or reference material that would raise quality (mark as optional where the agent may not have them).
-## 10. Trigger map
+Formats, structure, length, tone, audience. Describe concretely what an EXCELLENT output looks like versus an average one, with field-specific detail.
+## 5. Expert process
+The step-by-step method an expert follows, with decision points, quality gates, and the specific artefact/tool/number used at each step.
+## 6. Failure modes
+At least 12 ways an AI agent would produce mediocre, wrong, unsafe or generic output here — with the concrete countermeasure for each.
+## 7. Edge cases & boundaries
+When the skill should NOT apply; ethical, legal, safety, privacy or confidentiality limits; when to escalate to a human.
+## 8. Trigger map
 10+ user phrases/situations that should activate this skill; 5+ near-miss requests that should NOT.
-## 11. Success criteria
+## 9. Success criteria
 Measurable checks that prove a finished output is excellent.
-## 12. Assumptions
+## 10. Assumptions
 Assumptions you made where the brief was silent.`;
 }
 
@@ -1413,25 +1515,25 @@ TASK: Design the skill package architecture. Output in Markdown with these secti
 
 ### Identity
 - **name**: kebab-case, max 64 chars, lowercase letters/digits/hyphens, must not contain "claude" or "anthropic".
-- **description**: max 1000 characters, third person. Say what the skill does AND exactly when to use it, listing concrete trigger phrases and contexts. Be slightly "pushy" so the agent reliably reaches for it, and state what it is NOT for.
+- **description**: max 1000 characters, third person, one line. Say what the skill does AND exactly when to use it, listing concrete trigger phrases and contexts. Be slightly "pushy" so the agent reliably reaches for it, and state what it is NOT for.
 
 ### File plan
-${s.pkg === "single" ? "Single file: SKILL.md only. Give its full section outline." : "SKILL.md + 3–6 reference files under references/ (e.g. domain-knowledge.md, templates.md, examples.md, checklists.md, glossary.md — choose what this domain needs) + evals/test-prompts.md. For each file: purpose, and the list of sections."}
+${s.pkg === "single" ? "Single file: SKILL.md only. Give its full section outline." : `SKILL.md + reference files under references/: domain-knowledge.md (standards, formulas, thresholds, glossary — from the knowledge brief), templates.md, examples.md (3+ worked examples${s.gold?" including the user's gold-standard example":""}), checklists.md${(s.refsNames||[]).length||(s.interview||[]).some(x=>x.a)?", house-knowledge.md (the user's own rules, documents and practice)":""}, plus others this domain needs + evals/test-prompts.md. For each file: purpose and section list.`}
 
 ### SKILL.md outline
-Every section with a one-line intent. Must include: purpose & outcome; when to use / not use; core principles (with why); inputs & clarification protocol; numbered workflow with decision points and an explicit plan-before-writing step; domain essentials; output specification & templates; quality bar (excellent vs weak contrasts); failure modes & countermeasures; edge cases & escalation; self-review checklist; iteration protocol (draft → critique → improve); ${s.pkg === "single" ? "" : "reference index (when to read which file); "}
+Every section with a one-line intent. Must include: purpose & outcome; when to use / not use; core principles (with why); inputs & clarification protocol; numbered workflow with decision points and an explicit plan-before-writing step; domain essentials; output specification & templates; quality bar (excellent vs weak contrasts); failure modes & countermeasures; edge cases & escalation; self-review checklist; iteration protocol (draft → critique → improve)${s.pkg === "single" ? "" : "; reference index (when to read which file)"}.
 
 ### Decision rules
-10+ "If <situation> → <action> (because <why>)" rules to embed.
+12+ "If <situation in this field> → <specific action> (because <why>)" rules.
 
 ### Templates
-The output templates/skeletons the agent must use (show them).
+The output templates/skeletons the agent must use (show them, with field-specific section names and table columns).
 
 ### Worked examples to include
-At least 2 examples: input → what an excellent output contains, plus a contrasting weak output and why it fails.
+At least 3 examples with realistic field-specific details (names of standards, real-looking numbers, typical artefacts): input → what an excellent output contains, plus a contrasting weak output and why it fails.
 
 ### Quality rubric
-6–10 criteria the agent scores its own output against before delivering, with what a pass looks like for each.`;
+8–10 criteria the agent scores its own output against before delivering, each with a field-specific pass condition.`;
 }
 
 function pDraft(s, analysis, design){
@@ -1442,7 +1544,9 @@ DEEP ANALYSIS:
 ARCHITECTURE:
 """${design}"""
 
-TASK: Write the COMPLETE skill package now, fully following the architecture. This is the final deliverable an agent will load, so make it the most expert, deep and operational version possible.
+TASK: Write the COMPLETE skill package now, fully following the architecture. This is the final deliverable an agent will load, so make it the most expert, specific and operational version possible — the kind of playbook a principal practitioner would hand to a new senior hire.
+
+${GENERIC_RULES}
 
 ${FILE_FORMAT}
 
@@ -1450,30 +1554,37 @@ SKILL.md requirements:
 1. Begins with YAML frontmatter containing exactly two keys:
 ---
 name: <kebab-case-name>
-description: <the trigger-optimised description, one line>
+description: "<the trigger-optimised description, one line, in double quotes>"
 ---
-2. Then the body following the outline: purpose; when to use / not use; core principles each with its why; inputs & clarification protocol (what to ask, what to assume, stated defaults); numbered workflow with decision points and a plan-before-writing step; domain essentials; output specification with templates; quality bar with concrete excellent-vs-weak contrasts; failure modes & countermeasures; edge cases & escalation; self-review checklist as "- [ ]" items; iteration protocol${s.pkg === "single" ? "" : "; reference index telling the agent exactly when to read each reference file"}.
-3. Imperative voice addressed to the agent. Concrete numbers, thresholds, named frameworks and real terminology.
-4. At least 2 worked examples with good-vs-weak contrast${s.pkg === "single" ? " inside SKILL.md" : " (in references/examples.md if long)"}.
-5. Absolutely no placeholders ([insert], TBD, lorem), no generic filler, no meta-talk about this prompt. Every line must change agent behaviour.
+2. Then the body following the outline: purpose; when to use / not use; core principles each with its why; inputs & clarification protocol (what to ask, what to assume, stated defaults); numbered workflow where EVERY step names the concrete method, artefact, tool, standard or threshold used; domain essentials; output specification with templates; quality bar with concrete excellent-vs-weak contrasts; failure modes & countermeasures; edge cases & escalation; self-review checklist as "- [ ]" items, each objectively checkable; iteration protocol${s.pkg === "single" ? "" : "; reference index telling the agent exactly when to read each reference file"}.
+3. Imperative voice addressed to the agent. Concrete numbers, thresholds, named standards with identifiers, formulas and real terminology from the knowledge brief.
+4. At least 3 worked examples with realistic field-specific detail and good-vs-weak contrast${s.gold?", one of them built on the user's gold-standard example":""}${s.pkg === "single" ? " inside SKILL.md" : " (in references/examples.md)"}.
+5. The user's requirements, interview answers and reference-document rules must appear as explicit rules, defaults and checklist items — never diluted into generalities.
+6. No placeholders ([insert], TBD, lorem), no meta-talk about this prompt. Every line must change agent behaviour.
 ${s.pkg === "single" ? "" : `
-Reference files: deep, expert-level and substantive — frameworks explained, standards, checklists, templates, glossary, worked examples. Each starts with a "# Title" and a one-line note on when the agent should read it. Files longer than ~100 lines get a short table of contents.
-Also write evals/test-prompts.md: 6 realistic, varied test prompts (including one tricky edge case and one that should NOT trigger the skill), each with the must-have elements of a passing output.`}`;
+Reference files: deep, expert-level and substantive. references/domain-knowledge.md must contain the standards (with identifiers), formulas, thresholds and a glossary from the knowledge brief.${(s.refsNames||[]).length||(s.interview||[]).some(x=>x.a)?" references/house-knowledge.md must capture the user's own documents and practice: rules, definitions, numbers, templates and terminology, citing the source file names.":""} Each file starts with a "# Title" and a one-line note on when to read it; files over ~100 lines get a table of contents.
+Also write evals/test-prompts.md: 6 realistic, field-specific test prompts (including one tricky edge case and one that should NOT trigger the skill), each with the must-have elements of a passing output.`}`;
 }
 
-function pCritique(s, pkgText){
+function pCritique(s, pkgText, scan){
   const keys = RUBRIC.map(r => `"${r[0]}"`).join(", ");
   return `${briefBlock(s)}
 SKILL PACKAGE TO REVIEW:
 """${pkgText}"""
-
-TASK: You are a ruthless senior reviewer of agent skills and a top expert in this domain. Judge whether an agent loading this package would produce truly best-in-class output. Score each criterion 1–10 (10 = could not be meaningfully improved; be strict, 8 is good, 9+ is rare):
+${scan && scan.length ? `\nAUTOMATED SCAN flagged these lines as possibly generic (confirm or dismiss each):\n${scan.slice(0,40).map(x=>`- [${x.file}] ${x.line}`).join("\n")}\n`:""}
+TASK: You are a ruthless principal-level practitioner in this field and an expert reviewer of agent skills. Judge whether a senior professional would sign this off as a playbook for their team, and whether an agent loading it would produce best-in-class, field-specific output. Score each criterion 1–10 (10 = could not be meaningfully improved; be strict: 8 is good, 9+ is rare, any generic filler caps "specificity" at 6):
 ${RUBRIC.map((r,i)=>`${i+1}. ${r[0]} — ${r[1]}`).join("\n")}
 
-Then give the most important concrete improvements (max 12, highest impact first). Each must name the file/section and say EXACTLY what to add, cut or change — real content, not "add more detail". Also list expert knowledge that is missing or inaccurate.
+${GENERIC_RULES}
+
+Then:
+- "generic_lines": quote EVERY generic sentence you find (verbatim, max 30), each with the specific replacement a senior practitioner would write.
+- "improvements": the most important concrete improvements (max 12, highest impact first). Each must name the file/section and say EXACTLY what to add, cut or change — real content, not "add more detail".
+- "missing_knowledge": standards, formulas, thresholds, terms or practices a top expert would expect and that are missing or inaccurate.
+- Check that every user requirement, interview answer${s.gold?", the gold example":""}${(s.refsNames||[]).length?" and reference-document rule":""} is reflected; list omissions as improvements.
 
 Return ONLY a JSON object inside a \`\`\`json code block, shaped like:
-{"scores":{${keys} each mapped to a number},"verdict":"one-sentence overall judgement","improvements":[{"where":"file › section","issue":"...","fix":"..."}],"missing_knowledge":["..."]}`;
+{"scores":{${keys} each mapped to a number},"verdict":"one-sentence overall judgement","generic_lines":[{"quote":"...","replace_with":"..."}],"improvements":[{"where":"file › section","issue":"...","fix":"..."}],"missing_knowledge":["..."]}`;
 }
 
 function pRefine(s, analysis, pkgText, critique){
@@ -1487,7 +1598,9 @@ CURRENT SKILL PACKAGE:
 EXPERT REVIEW TO APPLY:
 """${critique}"""
 
-TASK: Produce the improved, complete skill package. Apply EVERY improvement and add all missing knowledge from the review. Keep everything that is already strong. Tighten anything vague into specific procedure, thresholds or examples. Keep the YAML frontmatter (name + description) valid and the description trigger-optimised. Output ALL files in full — never diffs, never "unchanged" notes.
+TASK: Produce the improved, complete skill package. Replace EVERY generic line listed in the review with its specific replacement, apply EVERY improvement, and add all missing knowledge. Keep everything that is already strong and specific. Keep the YAML frontmatter valid (name + a double-quoted one-line description). Output ALL files in full — never diffs, never "unchanged" notes.
+
+${GENERIC_RULES}
 
 ${FILE_FORMAT}`;
 }
@@ -1496,13 +1609,16 @@ function masterPrompt(s){
   return `${SYSTEM}
 
 ${briefBlock(s)}
-Work in four internal phases and show only the final files:
-PHASE 1 — Deep analysis: goal decoding; the expert persona and what separates expert from average output; inputs and clarification defaults; excellent output description; essential domain knowledge (named frameworks, standards, metrics); expert process; 10+ failure modes with countermeasures; edge cases, boundaries and escalation; trigger phrases and near-misses; success criteria.
-PHASE 2 — Architecture: kebab-case name; trigger-optimised description (≤1000 chars, what + when + not-for); file plan; SKILL.md outline; 10+ decision rules; templates; worked examples; self-scoring rubric.
-PHASE 3 — Draft the complete package.
-PHASE 4 — Critique your draft strictly against: ${RUBRIC.map(r=>r[1]).join("; ")}. Then rewrite to fix every weakness. Repeat phase 4 once more.
+Work in five internal phases and show only the final files:
+PHASE 1 — Expert research: standards with identifiers, formulas, thresholds, a 20-term glossary, 15 practitioner heuristics, typical deliverable structures${s.gold?", and what the gold example teaches":""}.
+PHASE 2 — Deep analysis: goal decoding; what separates expert from average output in this field; inputs and clarification defaults; expert process with the artefact/threshold used at each step; 12+ failure modes with countermeasures; edge cases and escalation; trigger phrases and near-misses; success criteria.
+PHASE 3 — Architecture: kebab-case name; trigger-optimised description (≤1000 chars, what + when + not-for); file plan; SKILL.md outline; 12+ decision rules; templates; 3+ worked examples; self-scoring rubric.
+PHASE 4 — Draft the complete package.
+PHASE 5 — Critique your draft strictly against: ${RUBRIC.map(r=>r[1]).join("; ")}. Quote every generic sentence and replace it with field-specific content. Rewrite. Repeat phase 5 once more.
 
-Final SKILL.md requirements: YAML frontmatter with only name and description; then purpose; when to use / not; core principles with why; inputs & clarification protocol; numbered workflow with decision points and a plan-before-writing step; domain essentials; output spec with templates; excellent-vs-weak contrasts; failure modes & countermeasures; edge cases & escalation; "- [ ]" self-review checklist; iteration protocol${s.pkg==="single"?"":"; reference index"}. No placeholders, no filler.
+${GENERIC_RULES}
+
+Final SKILL.md requirements: YAML frontmatter with only name and a double-quoted one-line description; then purpose; when to use / not; core principles with why; inputs & clarification protocol; numbered workflow with the concrete method/standard/threshold at each step; domain essentials; output spec with templates; excellent-vs-weak contrasts; failure modes & countermeasures; edge cases & escalation; "- [ ]" self-review checklist; iteration protocol${s.pkg==="single"?"":"; reference index"}. No placeholders.
 
 ${FILE_FORMAT}`;
 }
@@ -1546,6 +1662,7 @@ const EXAMPLES = [
   "Market research analyst that builds competitor comparison briefs"
 ];
 const STAGES = [
+  {id:"research",t:"Expert research"},
   {id:"analysis",t:"Deep analysis"},
   {id:"design",t:"Architecture"},
   {id:"draft",t:"Full draft"},
@@ -1584,7 +1701,7 @@ function liveUpdate(full){
 }
 function liveEnd(){ if(liveLine){ liveLine.textContent = liveLine.textContent.length>300 ? "…"+liveLine.textContent.slice(-300) : liveLine.textContent; } liveLine=null; }
 
-const STAGES_OFF = {analysis:"Match agent type",design:"Design skill",draft:"Assemble package",loops:"Quality check",final:"Package"};
+const STAGES_OFF = {research:"Read your expertise",analysis:"Match agent type",design:"Design skill",draft:"Assemble package",loops:"Quality check",final:"Package"};
 function renderPipe(){
   $("pipe").innerHTML = STAGES.map(s=>({...s,t: state.mode==="offline"?STAGES_OFF[s.id]:s.t})).map((s,i)=>`<div class="stage" id="stg-${s.id}"><div class="n">0${i+1}</div><div class="t">${s.t}</div><div class="s" id="sts-${s.id}">waiting</div></div>`).join("");
 }
@@ -1618,6 +1735,7 @@ function waitVisible(signal){ return new Promise((res,rej)=>{ if(!document.hidde
 const sleep=(ms,signal)=>new Promise((res,rej)=>{ const t=setTimeout(res,ms); if(signal) signal.addEventListener("abort",()=>{clearTimeout(t);rej(new DOMException("Aborted","AbortError"));},{once:true}); });
 
 async function callLLM(cfg, prompt, onText, signal){
+  if(cfg.provider==="manual"){ const t=await manualStep(prompt,signal); onText(t); return t.replace(/<think>[\s\S]*?<\/think>\s*/g,""); }
   let tok=cfg.maxTok;
   if(modelMeta[cfg.model] && modelMeta[cfg.model].maxOut && modelMeta[cfg.model].maxOut<tok) tok=modelMeta[cfg.model].maxOut;
   for(let attempt=1;;attempt++){
@@ -1817,7 +1935,7 @@ function parseCritique(text){
   const m=text.match(/```json\s*([\s\S]*?)```/i) || text.match(/(\{[\s\S]*\})/);
   if(m){ try{ j=JSON.parse(m[1]); }catch(e){ try{ j=JSON.parse(m[1].replace(/,\s*([}\]])/g,"$1")); }catch(e2){} } }
   if(!j) j={scores:{},verdict:"(Review could not be parsed as JSON — raw review kept and still applied.)",improvements:[],missing_knowledge:[]};
-  j.scores=j.scores||{};
+  j.scores=j.scores||{}; j.generic_lines=Array.isArray(j.generic_lines)?j.generic_lines:[]; j.improvements=Array.isArray(j.improvements)?j.improvements:[]; j.missing_knowledge=Array.isArray(j.missing_knowledge)?j.missing_knowledge:[];
   const vals=RUBRIC.map(r=>Number(j.scores[r[0]])).filter(v=>!isNaN(v)&&v>0);
   j.overall = vals.length ? Math.round(vals.reduce((a,b)=>a+Math.min(10,b),0)/vals.length*10) : null;
   j.raw=text;
@@ -1825,18 +1943,187 @@ function parseCritique(text){
 }
 
 /* ============================================================
+   YOUR EXPERTISE — reference files, gold example, expert interview
+   ============================================================ */
+const REF_LIMIT_FILE=300000, REF_LIMIT_TOTAL=400000, REF_LIMIT_PROMPT=200000;
+const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/build/";
+state.refs=[];   // [{name,size,text,note}]
+
+const INTERVIEW_COMMON=[
+ "What does an excellent result look like in your world? What makes a senior reader say “this is great”?",
+ "What mistakes do juniors (or AI) most often make in this work?",
+ "Which standards, frameworks, templates or internal methods must always be followed?",
+ "Which numbers matter — KPIs, thresholds, targets, limits?",
+ "What should the agent always know about your organisation, clients or context?",
+ "When must the agent stop and ask a human instead of deciding?"
+];
+const INTERVIEW_ARCH={
+ writer:["Who is the exact reader, and what should they do after reading?","Which phrases, styles or claims are banned in your house style?","Show the structure of your best-performing piece (sections, length)."],
+ reviewer:["What criteria and weights do you score against?","What makes a finding Critical vs Major vs Minor in your context?","What does a review report look like when it goes to the decision-maker?"],
+ analyst:["Which data sources and tables do you use, and their known quality issues?","Give the exact formulas for your key metrics.","Which segment breakdowns (region, cell, product…) do you always check first?"],
+ researcher:["Which sources are trusted, and which are banned?","Which comparison criteria matter most for your decisions?","How recent must information be to count?"],
+ consultant:["Which frameworks does your firm use for this kind of problem?","How are recommendations sized (value, cost, risk) in your proposals?","What does the executive summary of a great deliverable look like?"],
+ presenter:["What is the house slide structure (title style, sections, appendix)?","Who is the typical audience and how much time do they give?","What visual or brand rules must every slide follow?"],
+ coder:["Which language versions, frameworks and coding standards apply?","What testing and review rules must every change pass?","Which libraries or patterns are banned?"],
+ architect:["What non-functional targets (availability, latency, scale) are typical?","Which reference architectures, vendors or platforms are mandated?","What must every design document contain to pass review?"],
+ tester:["Which test specifications or certification schemes apply (IDs, versions)?","What are your entry/exit criteria and defect severity definitions?","Which tools, labs or test environments are used?"],
+ ops:["What are your incident severity levels and response-time targets?","Which alarms/KPIs and tools are checked first in triage?","What changes need approval, and from whom?"],
+ planner:["Which delivery method and governance (stage gates, steering) do you use?","How are estimates made and what buffer is standard?","What does your status report template contain?"],
+ educator:["Who are the learners and what do they already know?","How is understanding assessed?","Which examples or analogies work best with your audience?"],
+ communicator:["Who are the usual recipients and the relationship with them?","What tone and length rules apply?","Which topics need extra care (legal, commercial, escalations)?"],
+ support:["Which policies define what the agent can and cannot offer?","What are the escalation tiers and handoff rules?","What are your SLA and tone standards?"],
+ summarizer:["Who reads the summaries and what decisions do they make from them?","Which elements must always be extracted (actions, owners, dates, risks)?","Maximum length and format?"],
+ sales:["What are your win themes and differentiators?","Which proof points (case studies, metrics) may be used?","What compliance and pricing rules apply to proposals?"],
+ general:["Describe the task step by step as you would do it yourself.","What tools or data does the work rely on?","Give one example input and the output you would expect."]
+};
+let interviewAnswers={};
+function currentInterview(){
+  const b=$("brief").value.trim(); let id="general";
+  try{ if(b.length>=8) id=analyseBrief(b,$("ctx").value).primary.a.id; }catch(e){}
+  return [...(INTERVIEW_ARCH[id]||[]),...INTERVIEW_COMMON];
+}
+function renderInterview(){
+  const qs=currentInterview(), el=$("interview");
+  if(el.dataset.qs===qs.join("|")) return;
+  el.querySelectorAll("textarea").forEach(t=>{ interviewAnswers[t.dataset.q]=t.value; });
+  el.dataset.qs=qs.join("|");
+  el.innerHTML=qs.map((q,i)=>`<label>${i+1}. ${esc(q)}</label><textarea rows="2" data-q="${esc(q)}">${esc(interviewAnswers[q]||"")}</textarea>`).join("");
+  el.querySelectorAll("textarea").forEach(t=>t.addEventListener("input",()=>{ interviewAnswers[t.dataset.q]=t.value; updateExpertiseBadge(); }));
+}
+function getExpertise(){
+  const interview=[...$("interview").querySelectorAll("textarea")].map(t=>({q:t.dataset.q,a:t.value.trim()}));
+  return {interview, gold:$("goldEx").value.trim(), refs:state.refs};
+}
+function updateExpertiseBadge(){
+  const ex=getExpertise(), n=ex.interview.filter(x=>x.a).length;
+  const parts=[]; if(ex.refs.length) parts.push(`${ex.refs.length} file${ex.refs.length>1?"s":""}`); if(ex.gold) parts.push("gold example"); if(n) parts.push(`${n} interview answer${n>1?"s":""}`);
+  $("exBadge").textContent=parts.length?"✓ "+parts.join(" · "):"none yet";
+  $("exBadge").style.color=parts.length?"var(--good)":"var(--muted)";
+}
+async function refsForPrompt(r){
+  if(!state.refs.length){ if((r.settings.refsNames||[]).length) log("⚠ Reference files were not loaded in this session (the app was reopened). Continuing without them — add them again before a new run."); return ""; }
+  let total=0, parts=[];
+  for(const f of state.refs){
+    let t=f.text; if(total+t.length>REF_LIMIT_PROMPT){ t=t.slice(0,Math.max(0,REF_LIMIT_PROMPT-total)); }
+    if(!t) { log(`⚠ ${f.name} left out — reference material limit (${REF_LIMIT_PROMPT.toLocaleString()} characters) reached.`); continue; }
+    parts.push(`=== FILE: ${f.name} ===\n${t}`); total+=t.length;
+  }
+  return parts.join("\n\n");
+}
+
+/* ---------- text extraction ---------- */
+async function unzipEntries(buf, want){
+  const dv=new DataView(buf), u8=new Uint8Array(buf); let eocd=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if(eocd<0) throw new Error("not a valid Office file");
+  const n=dv.getUint16(eocd+10,true); let p=dv.getUint32(eocd+16,true); const out={}; const dec=new TextDecoder();
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nlen)); p+=46+nlen+elen+clen;
+    if(!want(name)) continue;
+    const lnl=dv.getUint16(off+26,true), lel=dv.getUint16(off+28,true), start=off+30+lnl+lel;
+    const data=u8.subarray(start,start+csize);
+    if(method===0) out[name]=dec.decode(data);
+    else if(method===8){ const ds=new DecompressionStream("deflate-raw"); const s=new Blob([data]).stream().pipeThrough(ds); out[name]=await new Response(s).text(); }
+  }
+  return out;
+}
+function xmlText(x, para, run){ return x.replace(new RegExp(`</${para}>`,"g"),"\n").replace(/<w:tab\/>|<a:tab\/>/g,"\t").replace(/<w:br\/>|<a:br\/>/g,"\n").replace(/<[^>]+>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&").replace(/\n{3,}/g,"\n\n").trim(); }
+async function extractText(file){
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  if(["txt","md","markdown","csv","tsv","json","yaml","yml","xml","log"].includes(ext)) return await file.text();
+  if(["html","htm"].includes(ext)){ const d=new DOMParser().parseFromString(await file.text(),"text/html"); return (d.body&&d.body.innerText||d.documentElement.textContent||"").trim(); }
+  if(ext==="docx"){ const e=await unzipEntries(await file.arrayBuffer(),n=>n==="word/document.xml"); if(!e["word/document.xml"]) throw new Error("no document text found"); return xmlText(e["word/document.xml"],"w:p"); }
+  if(ext==="pptx"){ const e=await unzipEntries(await file.arrayBuffer(),n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)); const keys=Object.keys(e).sort((a,b)=>parseInt(a.match(/\d+/))-parseInt(b.match(/\d+/))); if(!keys.length) throw new Error("no slides found"); return keys.map((k,i)=>`--- Slide ${i+1} ---\n`+xmlText(e[k],"a:p")).join("\n\n"); }
+  if(ext==="pdf"){
+    let lib; try{ lib=await import(PDFJS+"pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.mjs"; }catch(e){ throw new Error("the PDF reader could not be loaded (needs internet once)"); }
+    const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise; const pages=[];
+    for(let i=1;i<=doc.numPages;i++){ const pg=await doc.getPage(i); const tc=await pg.getTextContent(); let line="", out=""; let lastY=null; for(const it of tc.items){ const y=it.transform?Math.round(it.transform[5]):null; if(lastY!==null && y!==lastY){ out+=line.trim()+"\n"; line=""; } line+=it.str+(it.hasEOL?"\n":" "); lastY=y; } out+=line; pages.push(`--- Page ${i} ---\n`+out.replace(/[ \t]+\n/g,"\n").trim()); }
+    const txt=pages.join("\n\n"); if(txt.replace(/--- Page \d+ ---/g,"").trim().length<20) throw new Error("this PDF has no selectable text (it may be a scan)");
+    return txt;
+  }
+  throw new Error("unsupported file type — use PDF, Word (.docx), PowerPoint (.pptx), text, Markdown, CSV, JSON or HTML");
+}
+async function addRefFiles(fileList){
+  const files=[...fileList]; if(!files.length) return;
+  const st=$("refStatus");
+  for(const f of files){
+    st.textContent=`Reading ${f.name}…`;
+    try{
+      let text=(await extractText(f)).replace(/\r/g,"").trim(), note="";
+      if(!text) throw new Error("no text found");
+      if(text.length>REF_LIMIT_FILE){ text=text.slice(0,REF_LIMIT_FILE); note=`trimmed to ${REF_LIMIT_FILE.toLocaleString()} characters`; }
+      const used=state.refs.reduce((a,x)=>a+x.text.length,0);
+      if(used+text.length>REF_LIMIT_TOTAL){ const room=REF_LIMIT_TOTAL-used; if(room<500){ toast(`${f.name} skipped — reference limit reached`); continue; } text=text.slice(0,room); note=`trimmed to fit the ${REF_LIMIT_TOTAL.toLocaleString()}-character total`; }
+      state.refs=state.refs.filter(x=>x.name!==f.name).concat([{name:f.name,size:f.size,text,note}]);
+    }catch(e){ toast(`${f.name}: ${e.message||e}`); }
+  }
+  st.textContent=""; renderRefs(); updateExpertiseBadge();
+}
+function renderRefs(){
+  const el=$("refList");
+  el.innerHTML=state.refs.map((f,i)=>`<div class="hitem"><div class="grow"><div><b>${esc(f.name)}</b></div><div><small>${f.text.length.toLocaleString()} characters of text${f.note?" · "+esc(f.note):""}</small></div></div><button class="btn sm" data-peek="${i}" title="Preview text">👁</button><button class="btn sm" data-rm="${i}" title="Remove">✕</button></div>`).join("");
+  el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ state.refs.splice(+b.dataset.rm,1); renderRefs(); updateExpertiseBadge(); });
+  el.querySelectorAll("[data-peek]").forEach(b=>b.onclick=()=>{ const f=state.refs[+b.dataset.peek]; modal(f.name,`<p class="hint">This is the text SkillForge extracted. Check it reads correctly.</p><pre class="raw">${esc(f.text.slice(0,20000))}${f.text.length>20000?"\n\n… (preview shows the first 20,000 characters)":""}</pre>`); });
+}
+
+/* ---------- guided copy-paste engine ---------- */
+let currentStepLabel="";
+function manualStep(prompt, signal){
+  const full=SYSTEM+"\n\n---\n\n"+prompt;
+  const isFiles=/<<<FILE:/.test(prompt) && /OUTPUT FORMAT/.test(prompt), isJson=/Return ONLY a JSON object/.test(prompt);
+  return new Promise((res,rej)=>{
+    const box=$("manualBox"); let warned=false;
+    $("mStep").textContent="Your turn — "+(currentStepLabel||"next step");
+    $("mSize").textContent=`· prompt ${full.length.toLocaleString()} characters`;
+    $("mAnswer").value=""; $("mWarn").style.display="none";
+    box.style.display="block"; box.scrollIntoView({behavior:"smooth",block:"center"});
+    log("⏸ Waiting for you: copy the prompt into your AI app, then paste its answer back.");
+    $("mCopyBtn").onclick=()=>copy(full);
+    const done=v=>{ box.style.display="none"; $("mContinue").onclick=null; res(v); };
+    $("mContinue").onclick=()=>{
+      const v=$("mAnswer").value.trim(); const w=$("mWarn");
+      if(v.length<20){ w.textContent="Paste the AI's full answer first."; w.style.display="block"; return; }
+      if(!warned && isFiles && !/<<<FILE:/.test(v)){ warned=true; w.textContent="This answer doesn't contain the <<<FILE: …>>> markers SkillForge needs. Ask the AI: “Please output the complete files again using the <<<FILE: path>>> … <<<END FILE>>> format”, then paste that. Or tap Continue again to use it as it is."; w.style.display="block"; return; }
+      if(!warned && isJson && !/\{[\s\S]*"scores"/.test(v)){ warned=true; w.textContent="This answer doesn't look like the JSON review SkillForge asked for. Ask the AI: “Return only the JSON block”, then paste that. Or tap Continue again to use it anyway."; w.style.display="block"; return; }
+      done(v);
+    };
+    if(signal) signal.addEventListener("abort",()=>{ box.style.display="none"; rej(new DOMException("Aborted","AbortError")); },{once:true});
+  });
+}
+
+/* ---------- local scan for generic, could-apply-anywhere lines ---------- */
+const GENERIC_RE=/\b(ensure (high )?(quality|accuracy|that)|best[- ]practices?|be thorough|thoroughly|as (needed|appropriate|required)|where (appropriate|relevant|necessary)|(relevant|key|all) stakeholders|leverag(e|es|ing)|robust|seamless(ly)?|cutting[- ]edge|state[- ]of[- ]the[- ]art|world[- ]class|best[- ]in[- ]class|various|high[- ]quality|in a timely manner|effective(ly)?|efficient(ly)?|comprehensive|holistic|synerg\w*|optimal(ly)?|appropriate(ly)? (tools|methods|steps|measures|actions)|industry standards?|clear and concise|attention to detail|add value|value[- ]add)\b/i;
+function genericScan(files){
+  const out=[];
+  files.forEach(f=>{
+    f.content.split("\n").forEach(l=>{
+      const t=l.replace(/^[\s>*#|\-\d.\[\]x]+/,"").trim();
+      if(t.length<25 || /^```|^name:|^description:/.test(t)) return;
+      if(GENERIC_RE.test(t) && !/\d/.test(t) && !/[A-Z]{2,}\s?\d|TS \d|ISO|IEEE|3GPP|RFC/.test(t)) out.push({file:f.path,line:t.slice(0,220)});
+    });
+  });
+  return out;
+}
+function weakModel(m){ return /flash|lite|mini|nano|haiku|small|8b|7b|3b|1b|gemma/i.test(m||""); }
+// carry the user's expertise (saved in r.settings) and the research digest into prompt settings
+function withExpertise(s,r){ const x=r.settings||{}; return Object.assign(s,{answers:x.answers||{},interview:x.interview||[],gold:x.gold||"",refsNames:x.refsNames||[],digest:r.research||""}); }
+
+/* ============================================================
    PIPELINE
    ============================================================ */
 function readSettings(){
   return {
     brief:$("brief").value.trim(), ctx:$("ctx").value.trim(), depth:state.depth, pkg:state.pkg,
-    provider:$("provider").value, model:getModel(), key:$("apikey").value.trim(), base:$("baseUrl").value.trim(),
+    provider:state.mode==="manual"?"manual":$("provider").value, model:state.mode==="manual"?"your AI app":getModel(), key:$("apikey").value.trim(), base:$("baseUrl").value.trim(),
     maxTok:Math.max(2000,parseInt($("maxTok").value,10)||24000), target:Math.min(100,Math.max(50,parseInt($("target").value,10)||93))
   };
 }
 function showErr(msg){ const e=$("errBox"); if(!msg){e.style.display="none";return;} e.textContent=msg; e.style.display="block"; }
 
 async function step(cfg, id, label, prompt){
+  currentStepLabel=label||id;
   setStage(id,"run",label||"running…");
   liveStart(label||id);
   const out=await callLLM(cfg,prompt,liveUpdate,state.abort.signal);
@@ -1851,11 +2138,14 @@ async function forge(){
   if(state.mode==="offline") return forgeOffline(s);
   if(!checkAI(s)) return;
   persistSettings(); clearPartial();
-  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:s.depth,pkg:s.pkg,provider:s.provider,model:s.model},analysis:"",design:"",files:[],reviews:[],loopsDone:0,pendingCrit:null,finalDone:false};
+  const ex=getExpertise();
+  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:s.depth,pkg:s.pkg,provider:s.provider,model:s.model,answers:getAnswers(),interview:ex.interview,gold:ex.gold,refsNames:ex.refs.map(f=>f.name)},research:"",analysis:"",design:"",files:[],reviews:[],loopsDone:0,pendingCrit:null,finalDone:false};
   state.result=r;
+  if(s.provider!=="manual" && weakModel(s.model)) log(`⚠ ${s.model} is a fast/light model. For professional-grade skills pick a Pro/Opus/large model.`);
   await runPipeline(s,r,false);
 }
 function checkAI(s){
+  if(s.provider==="manual") return true;
   if(!s.key && PROV[s.provider].key && !PROV[s.provider].optionalKey){ setMode("ai"); showErr("Add your API key (section 2), or use “No key? Copy master prompt” to run it in any AI chat."); $("modelBox").open=true; $("apikey").focus(); return false; }
   if(s.provider==="custom" && !s.base){ showErr("Enter the server address (base URL) for your custom provider."); $("baseUrl").focus(); return false; }
   if(!s.model){ showErr("Choose a model — press “↻ Load all models” to see what your key can use."); return false; }
@@ -1865,6 +2155,13 @@ async function runPipeline(s,r,resuming){
   startRun(); hideResume();
   try{
     log(`${resuming?"↻ Resuming — ":""}Provider: ${s.provider} · Model: ${s.model} · Depth: ${s.depth} loop(s) · Package: ${s.pkg}`);
+    withExpertise(s,r);
+    if(!r.research){
+      const refsText=await refsForPrompt(r);
+      r.research=await step(s,"research","Researching standards, numbers and your materials",pResearch(s,refsText)); savePartial(r);
+    }
+    s.digest=r.research;
+    setStage("research","done","✓ "+r.research.length.toLocaleString()+" chars"); renderOut();
     if(!r.analysis){
       r.analysis=await step(s,"analysis","Thinking through the domain like an expert",pAnalysis(s)); savePartial(r);
     }
@@ -1880,7 +2177,7 @@ async function runPipeline(s,r,resuming){
     setStage("draft","done",`✓ ${r.files.length} file(s)`); renderOut();
     await runLoops(s,r,s.depth);
     clearPartial(); finish(r);
-  }catch(e){ handleErr(e); if(r.analysis){ savePartial(r); showResume(r); } }
+  }catch(e){ handleErr(e); if(r.research||r.analysis){ savePartial(r); showResume(r); } }
   finally{ endRun(); }
 }
 
@@ -1888,7 +2185,7 @@ async function runPipeline(s,r,resuming){
 function savePartial(r){ try{ localStorage.setItem("sf_partial",JSON.stringify(r)); }catch(e){} }
 function clearPartial(){ unstore("sf_partial"); }
 function loadPartial(){ try{ return JSON.parse(load("sf_partial")||"null"); }catch(e){ return null; } }
-function stoppedAt(r){ return !r.design?"Architecture":!r.files.length?"Full draft":"Review ↔ refine"+(r.settings.depth?` (loop ${Math.min(r.loopsDone+1,r.settings.depth)} of ${r.settings.depth})`:""); }
+function stoppedAt(r){ return !r.analysis?"Deep analysis":!r.design?"Architecture":!r.files.length?"Full draft":"Review ↔ refine"+(r.settings.depth?` (loop ${Math.min(r.loopsDone+1,r.settings.depth)} of ${r.settings.depth})`:""); }
 function showResume(r){
   $("resumeMsg").innerHTML=`⚠ Unfinished run saved — <b>${esc(getFrontmatter((r.files[0]||{content:""}).content).name||r.settings.brief.slice(0,60))}</b>. Stopped at: ${esc(stoppedAt(r))}. Finished steps are kept, so Resume continues from there. You can switch provider or model first if you need to.`;
   $("resumeBox").style.display="block";
@@ -1899,7 +2196,9 @@ async function resumeRun(){
   const s=readSettings();
   Object.assign(s,{brief:r.settings.brief,ctx:r.settings.ctx,pkg:r.settings.pkg,depth:r.settings.depth});
   $("brief").value=r.settings.brief; $("ctx").value=r.settings.ctx||"";
-  if(state.mode!=="ai") setMode("ai");
+  const wantMode=r.settings.provider==="manual"?"manual":"ai";
+  if(state.mode!==wantMode) setMode(wantMode);
+  Object.assign(s,{provider:wantMode==="manual"?"manual":s.provider, model:wantMode==="manual"?"your AI app":s.model});
   if(!checkAI(s)) return;
   showErr(""); state.result=r;
   renderPipe(); $("console").innerHTML="";
@@ -1910,13 +2209,13 @@ function getAnswers(){ const o={}; ["audience","format","tone","standards","incl
 async function forgeOffline(s){
   persistSettings(); startRun();
   const answers=getAnswers();
-  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:0,pkg:s.pkg,provider:"offline",model:"built-in library",answers},analysis:"",design:"",files:[],reviews:[],offline:true};
+  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:0,pkg:s.pkg,provider:"offline",model:"built-in library",answers,interview:getExpertise().interview,gold:getExpertise().gold,refsNames:state.refs.map(f=>f.name)},analysis:"",design:"",files:[],reviews:[],offline:true};
   state.result=r;
   const pause=ms=>new Promise(res=>setTimeout(res,ms));
   try{
     log("Engine: offline (no AI, no key) · Package: "+s.pkg);
     setStage("analysis","run","reading your brief…"); await pause(250);
-    const out=buildOffline(s,answers);
+    const out=buildOffline(s,answers,getExpertise());
     r.analysis=out.analysis; setStage("analysis","done","✓ "+out.detected.type); log("Detected: "+out.detected.type+(out.detected.secs.length?" + "+out.detected.secs.join(", "):"")+(out.detected.doms.length?" · domain: "+out.detected.doms.join(", "):""));
     renderOut(); await pause(250);
     setStage("design","run","naming and triggers…"); await pause(250);
@@ -1938,11 +2237,12 @@ async function runLoops(s,r,n){
     if(!c){
       const lbl=`loop ${i}/${n}: expert review`;
       setStage("loops","run",lbl);
-      const crit=await step(s,"loops",lbl,pCritique(s,packageText(r.files)));
-      c=parseCritique(crit); c.round=r.reviews.length+1;
+      const scan=genericScan(r.files);
+      const crit=await step(s,"loops",lbl,pCritique(s,packageText(r.files),scan));
+      c=parseCritique(crit); c.round=r.reviews.length+1; c.scanCount=scan.length;
       r.reviews.push(c); renderOut();
-      log(`Review ${c.round}: score ${c.overall??"n/a"}/100 — ${c.verdict||""}`);
-      if(c.overall!==null && c.overall>=s.target){ log(`✓ Target score ${s.target} reached — stopping early.`); r.loopsDone=n; r.finalDone=true; savePartial(r); setStage("loops","done",`✓ ${c.overall}/100`); return; }
+      log(`Review ${c.round}: score ${c.overall??"n/a"}/100 · generic lines: ${c.generic_lines.length} (scan ${scan.length}) — ${c.verdict||""}`);
+      if(c.overall!==null && c.overall>=s.target && c.generic_lines.length===0 && scan.length<=3){ log(`✓ Target score ${s.target} reached with no generic lines — stopping early.`); r.loopsDone=n; r.finalDone=true; savePartial(r); setStage("loops","done",`✓ ${c.overall}/100`); return; }
       r.pendingCrit=c; savePartial(r);
     }
     const lbl2=`loop ${i}/${n}: rewriting`;
@@ -1955,8 +2255,9 @@ async function runLoops(s,r,n){
   }
   if(!r.finalDone){
     const lbl=`final review`;
-    const crit=await step(s,"loops",lbl,pCritique(s,packageText(r.files)));
-    const c=parseCritique(crit); c.round=r.reviews.length+1; c.final=true; r.reviews.push(c);
+    const scan=genericScan(r.files);
+    const crit=await step(s,"loops",lbl,pCritique(s,packageText(r.files),scan));
+    const c=parseCritique(crit); c.round=r.reviews.length+1; c.final=true; c.scanCount=scan.length; r.reviews.push(c);
     r.finalDone=true; savePartial(r);
     log(`Final review: score ${c.overall??"n/a"}/100`);
   }
@@ -1967,19 +2268,21 @@ async function runLoops(s,r,n){
 async function moreLoop(){
   const r=state.result; if(!r||!r.files.length) return;
   const s=readSettings(); s.brief=r.settings.brief; s.ctx=r.settings.ctx; s.pkg=r.settings.pkg;
-  if(!s.key && PROV[s.provider].key && !PROV[s.provider].optionalKey){ setMode("ai"); $("modelBox").open=true; showErr("To improve this skill with AI, add an API key in section 3 (AI engine & key), then press “✨ Improve with AI” again."); $("apikey").focus(); return; }
-  const wasMode=state.mode; state.mode="ai";
+  withExpertise(s,r);
+  if(s.provider!=="manual" && !s.key && PROV[s.provider].key && !PROV[s.provider].optionalKey){ setMode("ai"); $("modelBox").open=true; showErr("To improve this skill with AI, add an API key in section 3 (AI engine & key), then press “✨ Improve with AI” again."); $("apikey").focus(); return; }
+  const wasMode=state.mode; if(state.mode==="offline") state.mode="ai";
   showErr(""); startRun(true);
   try{
     const last=r.reviews[r.reviews.length-1];
     let critRaw;
     if(last && last.final && !last.offline){ critRaw=last.raw; }
-    else { const crit=await step(s,"loops","extra loop: expert review",pCritique(s,packageText(r.files))); const c=parseCritique(crit); c.round=r.reviews.length+1; r.reviews.push(c); critRaw=c.raw; }
+    else { const scan=genericScan(r.files); const crit=await step(s,"loops","extra loop: expert review",pCritique(s,packageText(r.files),scan)); const c=parseCritique(crit); c.round=r.reviews.length+1; c.scanCount=scan.length; r.reviews.push(c); critRaw=c.raw; }
     const refined=await step(s,"loops","extra loop: rewriting",pRefine(s,r.analysis||"(not available)",packageText(r.files),critRaw));
     const nf=ensureFrontmatter(parseFiles(refined),s);
     if(nf[0].content.length >= r.files[0].content.length*0.45) r.files=nf; else log("⚠ Rewrite looked truncated — kept the previous version.");
-    const crit2=await step(s,"loops","extra loop: final review",pCritique(s,packageText(r.files)));
-    const c2=parseCritique(crit2); c2.round=r.reviews.length+1; c2.final=true; r.reviews.push(c2);
+    const scan2=genericScan(r.files);
+    const crit2=await step(s,"loops","extra loop: final review",pCritique(s,packageText(r.files),scan2));
+    const c2=parseCritique(crit2); c2.round=r.reviews.length+1; c2.final=true; c2.scanCount=scan2.length; r.reviews.push(c2);
     setStage("loops","done",`✓ ${c2.overall??"done"}${c2.overall!=null?"/100":""}`);
     finish(r);
   }catch(e){ handleErr(e); }
@@ -2042,6 +2345,7 @@ function renderOut(){
   }
   const t=state.tab;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t===t));
+  if(t==="research"){ out.innerHTML = r.research ? `<div class="md">${md(r.research)}</div>` : waitMsg("Expert research"); return; }
   if(t==="analysis"){ out.innerHTML = r.analysis ? `<div class="md">${md(r.analysis)}</div>` : waitMsg("Deep analysis"); return; }
   if(t==="design"){ out.innerHTML = r.design ? `<div class="md">${md(r.design)}</div>` : waitMsg("Architecture"); return; }
   if(t==="review"){ out.innerHTML = renderReview(r); return; }
@@ -2064,12 +2368,18 @@ function renderReview(r){
   const first=r.reviews[0];
   let h=`<div class="rounds">${r.reviews.map(c=>`<span class="r">${c.offline?"Offline check":c.final?"Final":"Review "+c.round}: <b>${c.overall??"n/a"}</b>/100</span>`).join("")}</div>`;
   if(first!==last && first.overall!=null && last.overall!=null) h+=`<p class="hint">Improvement across loops: <b style="color:var(--good)">${last.overall-first.overall>=0?"+":""}${last.overall-first.overall} points</b></p>`;
-  h+=`<p><b>Verdict:</b> ${esc(last.verdict||"")}</p><div class="bars">`;
+  h+=`<p><b>Verdict:</b> ${esc(last.verdict||"")}</p>`;
+  if(!last.offline){ const g=(last.generic_lines||[]).length; h+=`<p class="hint">Generic lines found by the reviewer: <b style="color:${g?"var(--warn)":"var(--good)"}">${g}</b>${last.scanCount!=null?` · flagged by the automatic scan: <b>${last.scanCount}</b>`:""}${g?"":" — the skill passed the zero-generic check."}</p>`; }
+  h+=`<div class="bars">`;
   RUBRIC.forEach(([k,l])=>{ const v=Number(last.scores[k])||0; h+=`<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${v*10}%"></div></div><b>${v||"–"}/10</b></div>`; });
   h+=`</div>`;
   if(last.improvements && last.improvements.length){
     h+=`<h3 style="margin-top:18px;font-size:15px">${last.offline?"How to make it stronger":last.final?"Remaining suggestions (run “+1 loop” to apply)":"Improvements applied in the next rewrite"}</h3>`;
     h+=last.improvements.map(i=>`<div class="imp"><b>${esc(i.where||"")}</b><br>${esc(i.issue||"")}<br><span style="color:var(--accent2)">→ ${esc(i.fix||"")}</span></div>`).join("");
+  }
+  if(last.generic_lines && last.generic_lines.length){
+    h+=`<h3 style="margin-top:18px;font-size:15px">Generic lines ${last.final?"still present (run “+1 loop” to fix)":"replaced in the next rewrite"}</h3>`;
+    h+=last.generic_lines.slice(0,30).map(g=>`<div class="imp">“${esc(g.quote||"")}”<br><span style="color:var(--accent2)">→ ${esc(g.replace_with||g.fix||"")}</span></div>`).join("");
   }
   if(last.missing_knowledge && last.missing_knowledge.length){ h+=`<h3 style="font-size:15px">Missing knowledge flagged</h3><ul>${last.missing_knowledge.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`; }
   return h;
@@ -2244,7 +2554,7 @@ async function saveHistory(r){
   requestPersist();
   renderHist(); renderStorage(true);
 }
-function openHist(x){ state.result=x; $("brief").value=x.settings.brief; $("ctx").value=x.settings.ctx||""; if(x.settings.answers) Object.entries(x.settings.answers).forEach(([k,v])=>{ if($("q_"+k)) $("q_"+k).value=v||""; }); state.tab="preview"; renderOut(); toast("Loaded from history"); $("outCard").scrollIntoView({behavior:"smooth"}); }
+function openHist(x){ state.result=x; $("brief").value=x.settings.brief; $("ctx").value=x.settings.ctx||""; $("goldEx").value=x.settings.gold||""; (x.settings.interview||[]).forEach(q=>{ interviewAnswers[q.q]=q.a; }); $("interview").dataset.qs=""; renderInterview(); updateExpertiseBadge(); if(x.settings.answers) Object.entries(x.settings.answers).forEach(([k,v])=>{ if($("q_"+k)) $("q_"+k).value=v||""; }); state.tab="preview"; renderOut(); toast("Loaded from history"); $("outCard").scrollIntoView({behavior:"smooth"}); }
 async function deleteHist(id){
   const x=histCache.find(y=>String(y.id)===String(id)); if(!x) return;
   if(!confirmInline(id)) return;
@@ -2276,25 +2586,28 @@ function exportAll(){
   toast(`Downloaded ${histCache.length} skill(s)`);
 }
 function setMode(m){
+  if(!["offline","ai","manual"].includes(m)) m="offline";
   state.mode=m; store("sf_mode",m);
   $("modeSeg").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===m));
   const off=m==="offline";
   $("depthWrap").style.display=off?"none":"";
-  $("modelBox").style.display=off?"none":"";
-  $("modelBox").querySelector("summary").textContent=off?"AI engine & key":"2 · AI engine & key";
-  $("refineBox").querySelector("summary").textContent=(off?"2 · ":"")+"Refine details (optional — makes the skill more specific)";
-  $("refineBox").style.display=off?"":"none";
-  $("goBtn").textContent=off?"⚡ Forge skill (offline)":"⚡ Forge skill with AI";
-  $("modeNote").innerHTML=off?"Works with no internet AI and no key. Builds the skill from a built-in expert library matched to your brief. The skill also tells the agent to do its own deep expert analysis when it runs.":"Uses the AI provider below for a 5-step deep-thinking pipeline. Deeper and fully custom, but needs an API key.";
+  $("modelBox").style.display=m==="ai"?"":"none";
+  $("goBtn").textContent={offline:"⚡ Forge skill (offline)",ai:"⚡ Forge skill with AI",manual:"📋 Forge with my AI app"}[m];
+  $("modeNote").innerHTML={
+    offline:"No AI and no key. Builds the skill from a built-in expert library matched to your brief, plus everything you add under <b>Your expertise</b>. Good, but not as deep as the AI engines.",
+    ai:"Professional grade. Uses your API key for a 6-step pipeline: expert research → analysis → architecture → draft → strict review-and-rewrite loops that remove generic lines. Pick a Pro/Opus model for best results.",
+    manual:"Professional grade without an API key. Runs the same 6-step pipeline through the AI app you already use (Claude, ChatGPT or Gemini): SkillForge gives you each step's prompt, you paste the answer back. About 7 copy-pastes at Standard depth. Progress is saved, so you can stop and continue later."
+  }[m];
   if(!state.running) renderPipe();
   updateDetect();
 }
 let detectT=null;
 function updateDetect(){
   clearTimeout(detectT);
+  setTimeout(()=>{ try{ renderInterview(); }catch(e){} },300);
   detectT=setTimeout(()=>{
     const el=$("detect"), b=$("brief").value.trim();
-    if(state.mode!=="offline" || b.length<8){ el.style.display="none"; return; }
+    if(b.length<8){ el.style.display="none"; return; }
     try{
       const A=analyseBrief(b,$("ctx").value);
       const parts=[`<b>${esc(A.primary.a.label)}</b>`];
@@ -2387,14 +2700,20 @@ function modal(title, html, copyText){
 function copy(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied ✓")).catch(()=>{ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");toast("Copied ✓");}catch(e){toast("Copy failed — select and copy manually");} ta.remove(); }); }
 const HELP=`<div class="md">
 <h3>What it makes</h3><p>A <b>skill</b> is a folder with a <code>SKILL.md</code> file (plus optional reference files). An AI agent loads it to do one job at expert level. The top of <code>SKILL.md</code> has a <b>name</b> and a <b>description</b>, which tell the agent <i>when</i> to use the skill. The body tells it <i>how</i>.</p>
-<h3>Two engines</h3><ul>
-<li><b>⚡ Offline (no AI, no key, free)</b> — SkillForge reads your brief and picks the expert type, such as reviewer, writer, analyst, tester, consultant, architect or troubleshooter. It also adds any matching domain pack: telecom, finance, health, legal, security, marketing, HR, software, data/AI or education. It then builds the skill from a built-in expert library: principles, workflow, decision rules, templates, failure modes, checklists and examples. Fill in <b>Refine details</b> to make it more specific. Every offline skill also includes an <b>expert bootstrap</b> step, which tells the agent to do its own deep analysis each time it runs.</li>
-<li><b>✨ AI-powered</b> — uses your API key for the multi-step pipeline below. Use it for maximum depth on unusual or highly specific topics. You can also forge offline first, then press <b>✨ Improve with AI</b>.</li></ul>
-<h3>How the AI-powered engine thinks deeply</h3><ol>
+<h3>Three engines</h3><ul>
+<li><b>⚡ Offline (no AI, no key, free)</b> — matches your brief to an expert type and domain pack, then builds the skill from a built-in library plus everything you add under <b>Your expertise</b>. Instant, but it cannot research or write new domain content.</li>
+<li><b>✨ AI-powered (API key)</b> — the professional-grade pipeline below, run automatically with your key. Pick a Pro/Opus/large model for best results.</li>
+<li><b>📋 Copy-paste (no key)</b> — the same professional pipeline, run through the AI app you already use (Claude, ChatGPT, Gemini). SkillForge gives you each step's prompt; you paste the answer back. About 7 copy-pastes at Standard depth. Progress is saved after every step.</li></ul>
+<h3>Your expertise — the biggest quality boost</h3><ul>
+<li><b>Reference files</b> (PDF, Word, PowerPoint, text…): your standards, templates and past deliverables. Their rules become the skill's house knowledge.</li>
+<li><b>Gold-standard example</b>: one example of excellent output. It becomes the model answer the agent must match.</li>
+<li><b>Expert interview</b>: questions tailored to the job type. Your answers become the agent's defaults, rules and checks.</li></ul>
+<h3>How the AI engines think deeply</h3><ol>
+<li><b>Expert research</b> — collects the field's standards (with document and clause numbers), formulas, thresholds, a glossary and practitioner rules, and digests your reference files.</li>
 <li><b>Deep analysis</b> — it decodes your goal, studies how the best human expert would work, and lists the domain knowledge, failure modes, edge cases and trigger phrases.</li>
 <li><b>Architecture</b> — it designs the name, a description that triggers reliably, the file plan, decision rules, templates, examples and a quality rubric.</li>
 <li><b>Full draft</b> — it writes the complete package.</li>
-<li><b>Review ↔ refine loops</b> — a strict expert reviewer scores the draft on 10 criteria and lists exact fixes, then the whole package is rewritten. This repeats 1–3 times, or stops early when the score reaches your target.</li>
+<li><b>Review ↔ refine loops</b> — a strict principal-level reviewer scores the draft on 10 criteria, quotes every generic line (“follow best practices”, “ensure quality”…) with a field-specific replacement, and lists exact fixes; then the whole package is rewritten. An automatic scan double-checks for generic phrases. It repeats 1–3 times and stops early only when the score reaches your target <i>and</i> no generic lines remain.</li>
 <li><b>Package</b> — you can download <code>SKILL.md</code> or the whole skill folder as a .zip.</li></ol>
 <h3>Using the skill you download</h3><ul>
 <li><b>Claude app (claude.ai)</b>: Settings → Capabilities → Skills → upload the <b>.zip</b>.</li>
@@ -2426,6 +2745,9 @@ function init(){
   seg("depthSeg","depth"); seg("pkgSeg","pkg");
   $("modeSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{ if(!state.running){ showErr(""); setMode(b.dataset.v); } });
   $("brief").addEventListener("input",updateDetect); $("ctx").addEventListener("input",updateDetect);
+  $("refFiles").addEventListener("change",e=>{ addRefFiles(e.target.files).then(()=>{ e.target.value=""; }); });
+  $("goldEx").addEventListener("input",updateExpertiseBadge);
+  renderInterview(); updateExpertiseBadge();
   $("provider").value=load("sf_provider")||"claude";
   $("remember").checked=load("sf_remember")!=="0";
   if(load("sf_maxTok")) $("maxTok").value=load("sf_maxTok");
@@ -2452,7 +2774,7 @@ function init(){
   $("moreBtn").onclick=moreLoop;
   $("resumeBtn").onclick=resumeRun;
   $("discardBtn").onclick=()=>{ clearPartial(); hideResume(); toast("Unfinished run discarded"); };
-  { const pr=loadPartial(); if(pr && pr.analysis){ state.result=pr; renderOut(); showResume(pr); } }
+  { const pr=loadPartial(); if(pr && (pr.research||pr.analysis)){ state.result=pr; renderOut(); showResume(pr); } }
   document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ state.tab=t.dataset.t; if(state.result) renderOut(); else document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===t)); });
   $("copyBtn").onclick=()=>state.result&&copy(normalizeSkillMd(state.result.files[0].content));
   $("dlMd").onclick=()=>state.result&&download("SKILL.md",normalizeSkillMd(state.result.files[0].content),"text/markdown");
@@ -2463,7 +2785,9 @@ function init(){
   $("promptBtn").onclick=()=>{
     const s=readSettings();
     if(s.brief.length<8){ showErr("Write a brief first, then copy the master prompt."); return; }
-    const p=masterPrompt(s);
+    const ex=getExpertise(); Object.assign(s,{answers:getAnswers(),interview:ex.interview,gold:ex.gold,refsNames:state.refs.map(f=>f.name)});
+    const refsText=state.refs.map(f=>`=== FILE: ${f.name} ===\n${f.text}`).join("\n\n").slice(0,REF_LIMIT_PROMPT);
+    const p=masterPrompt(s)+(refsText?`\n\nREFERENCE MATERIALS UPLOADED BY THE USER (authoritative — capture their rules in references/house-knowledge.md):\n${refsText}`:"");
     modal("Master prompt — paste into any AI chat", `<p class="hint">Copy this and paste it into Claude, ChatGPT or Gemini. Save the SKILL.md block it returns as a file named <code>SKILL.md</code>.</p><pre class="raw">${esc(p)}</pre>`, p);
   };
   $("brief").addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&e.key==="Enter") forge(); });
