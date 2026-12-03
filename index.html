@@ -199,6 +199,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px 10px 26p
       <div class="hint">Each loop = a strict expert review + a full rewrite. More loops = better skill, more time and API cost.</div>
       </div>
 
+      <label class="check" style="margin-top:14px;align-items:flex-start"><input type="checkbox" id="srcToggle" checked style="margin-top:3px"> <span><b style="color:var(--text)">🔎 Add knowledge sources</b> — links to the standards, frameworks, regulations and guidelines the agent should use. AI engines search the web for them; Offline uses SkillForge's checked library. Saved as <code>references/knowledge-sources.md</code>.</span></label>
       <label>Package style</label>
       <div class="seg" id="pkgSeg">
         <button data-v="full" class="on">Full package<br><small>SKILL.md + references + tests</small></button>
@@ -351,6 +352,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:16px 10px 26p
         <button class="tab" data-t="files">Files</button>
         <button class="tab" data-t="raw">Raw SKILL.md</button>
         <button class="tab" data-t="review">Quality review</button>
+        <button class="tab" data-t="sources">Sources</button>
         <button class="tab" data-t="research">Research</button>
         <button class="tab" data-t="analysis">Deep analysis</button>
         <button class="tab" data-t="design">Design</button>
@@ -1360,6 +1362,10 @@ function buildOffline(s, answers, ex){
     files.push({path:"evals/test-prompts.md",content:V.join("\n")+"\n"});
   }
 
+  /* ---------- knowledge sources ---------- */
+  const sources = s.withSources===false ? [] : librarySources(A);
+  if(sources.length){ const withS=applySources(files.slice(), sources, {title, refs:refs.map(f=>f.name), standards:stdList, single}); files.length=0; files.push(...withS); }
+
   /* ---------- score ---------- */
   const filled=["audience","format","tone","standards","include","avoid","tools","length"].filter(k=>q[k]).length;
   const clamp=v=>Math.max(1,Math.min(10,Math.round(v)));
@@ -1394,13 +1400,109 @@ function buildOffline(s, answers, ex){
   an.push("### What the skill contains",`- ${principles.length} principles · ${P.workflow.length}-step workflow · ${rules.length} decision rules`,`- ${fails.length} failure modes · ${edges.length} edge cases · ${uniq(checks).length} checklist items`,`- Expert bootstrap so the agent builds deeper domain analysis at run time`);
   const de=["### Identity",`- **name:** \`${name}\``,`- **description:** ${desc}`,"","### File plan",...files.map(f=>`- \`${f.path}\` — ${f.content.split("\n").length} lines`)];
 
-  return {files,analysis:an.join("\n"),design:de.join("\n"),review:{scores:sc,overall,verdict:`Offline package built from the ${P.label.toLowerCase()} library${doms.length?" + "+domainLabel+" pack":""}. Score reflects completeness and specificity, not domain accuracy.`,improvements,missing_knowledge:[],raw:"(offline)",final:true,round:1,offline:true},detected:{type:P.label,secs:secs.map(x=>x.label),doms:doms.map(d=>d.label),aud:A.aud?A.aud.d.label:null,fmt:A.fmt?A.fmt.d.label:null}};
+  return {files,sources,analysis:an.join("\n"),design:de.join("\n"),review:{scores:sc,overall,verdict:`Offline package built from the ${P.label.toLowerCase()} library${doms.length?" + "+domainLabel+" pack":""}. Score reflects completeness and specificity, not domain accuracy.`,improvements,missing_knowledge:[],raw:"(offline)",final:true,round:1,offline:true},detected:{type:P.label,secs:secs.map(x=>x.label),doms:doms.map(d=>d.label),aud:A.aud?A.aud.d.label:null,fmt:A.fmt?A.fmt.d.label:null}};
+}
+
+/* ============================================================
+   KNOWLEDGE SOURCES — verified library (links checked Dec 2026)
+   ============================================================ */
+const SRC = {
+ g3pp:{t:"3GPP Specifications by Series",p:"3GPP",k:"Standard",id:"TS/TR 21–38 series (e.g. 23 = architecture, 38 = 5G NR)",u:"https://www.3gpp.org/specifications-technologies/specifications-by-series",w:"The normative source for 4G/5G radio, core and device behaviour.",h:"Look up the exact TS number and Release before quoting a procedure, parameter or timer; cite TS number, Release and clause."},
+ oran:{t:"O-RAN ALLIANCE Specifications",p:"O-RAN ALLIANCE",k:"Standard",id:"WG1–WG11 specifications (architecture, fronthaul, RIC, SMO, security)",u:"https://www.o-ran.org/specifications",w:"Defines open RAN interfaces, RIC/xApps/rApps and SMO used in multi-vendor and AI-RAN designs.",h:"Use for interface names (O1, A1, E2, R1), RIC architecture and conformance; cite document name and version."},
+ tmfoda:{t:"TM Forum Open Digital Architecture (ODA)",p:"TM Forum",k:"Framework",id:"ODA, eTOM, SID",u:"https://www.tmforum.org/oda/",w:"Reference architecture for modern OSS/BSS, mapped to business processes and Open APIs.",h:"Map functions to ODA components and eTOM processes; use SID terms for data entities."},
+ tmfapi:{t:"TM Forum Open API Table",p:"TM Forum",k:"Specification",id:"TMFxxx APIs (e.g. TMF921 Intent, TMF642 Alarm)",u:"https://www.tmforum.org/oda/open-apis/table",w:"Lists production Open APIs with document numbers and versions for integration designs.",h:"Name APIs by TMF number and version when designing integrations."},
+ tmfan:{t:"TM Forum Autonomous Networks Project",p:"TM Forum",k:"Framework",id:"Autonomous Network levels L0–L5, AN toolkit",u:"https://www.tmforum.org/autonomous-networks-project",w:"Industry definition of autonomy levels, closed loops and intent-based operations.",h:"Assess and describe automation maturity using the AN level definitions; cite the guide used."},
+ gsmaesim:{t:"GSMA eSIM Consumer and IoT Specifications",p:"GSMA",k:"Specification",id:"SGP.21/22 (consumer), SGP.31/32 (IoT), SGP.23 tests",u:"https://www.gsma.com/solutions-and-impact/technologies/esim/esim-specification/",w:"Authoritative list of eSIM specifications, versions and status.",h:"Check which SGP version is active before testing or designing eSIM flows."},
+ itut:{t:"ITU-T Recommendations",p:"ITU",k:"Standard",id:"ITU-T series A–Z (e.g. G, Y, X)",u:"https://www.itu.int/itu-t/recommendations",w:"International telecom recommendations for transport, networks, security and QoS.",h:"Search by recommendation number; cite number and edition."},
+ etsi:{t:"ETSI Standards",p:"ETSI",k:"Standard",id:"EN, TS, TR, GS (incl. NFV, MEC, ZSM)",u:"https://www.etsi.org/standards",w:"Free European ICT standards; also publishes 3GPP specs as ETSI TS.",h:"Use for NFV/MEC/ZSM and regional requirements; cite document number and version."},
+ ptcrb:{t:"PTCRB Device Certification",p:"PTCRB (CTIA Certification)",k:"Certification scheme",id:"PTCRB certification program",u:"https://www.ptcrb.com/",w:"North American cellular device certification framework used by operators.",h:"Use when planning device certification scope, authorised labs and requirements."},
+ nistcsf:{t:"NIST Cybersecurity Framework (CSF) 2.0",p:"NIST",k:"Framework",id:"NIST CSWP 29 (Govern, Identify, Protect, Detect, Respond, Recover)",u:"https://www.nist.gov/cyberframework",w:"The most widely used structure for managing cybersecurity risk.",h:"Map controls and gaps to CSF functions/categories."},
+ owasp:{t:"OWASP Top 10",p:"OWASP Foundation",k:"Guideline",id:"OWASP Top 10 web application security risks",u:"https://owasp.org/projects/Top-Ten",w:"Consensus list of the most critical web application security risks.",h:"Check designs and code against each risk category."},
+ mitre:{t:"MITRE ATT&CK",p:"MITRE",k:"Knowledge base",id:"Enterprise, Mobile, ICS matrices",u:"https://attack.mitre.org/",w:"Catalogue of real adversary tactics and techniques.",h:"Map detections and threats to technique IDs (e.g. T1566)."},
+ cis:{t:"CIS Critical Security Controls",p:"Center for Internet Security",k:"Framework",id:"CIS Controls v8.1 (18 controls, IG1–IG3)",u:"https://www.cisecurity.org/controls",w:"Prioritised, practical security safeguards.",h:"Use implementation groups to prioritise safeguards."},
+ iso27001:{t:"ISO/IEC 27001:2022 Information security management",p:"ISO/IEC",k:"Standard",id:"ISO/IEC 27001:2022 (Annex A controls)",u:"https://www.iso.org/standard/82875.html",w:"The certifiable information security management standard.",h:"Reference Annex A control IDs; note the standard text is paid."},
+ ifrs:{t:"IFRS Accounting Standards",p:"IFRS Foundation",k:"Standard",id:"IFRS 1–19, IAS",u:"https://www.ifrs.org/issued-standards/list-of-standards/",w:"International financial reporting standards.",h:"Cite the specific IFRS/IAS number and check effective dates."},
+ who:{t:"WHO Guidelines",p:"World Health Organization",k:"Guideline",id:"GRC-approved WHO guidelines",u:"https://www.who.int/publications/who-guidelines",w:"Evidence-based international clinical and public-health recommendations.",h:"Cite guideline title and year; check for newer versions."},
+ hipaa:{t:"HIPAA for Professionals",p:"U.S. HHS",k:"Regulation",id:"45 CFR Parts 160 and 164",u:"https://www.hhs.gov/hipaa/for-professionals/index.html",w:"US rules for protecting health information.",h:"Apply when US health data is involved; cite the rule."},
+ gdpr:{t:"General Data Protection Regulation (GDPR)",p:"European Union (EUR-Lex)",k:"Regulation",id:"Regulation (EU) 2016/679",u:"https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",w:"EU law on processing personal data.",h:"Cite article numbers (e.g. Art. 5, 6, 32) for obligations."},
+ pipeda:{t:"PIPEDA legislation and regulations",p:"Office of the Privacy Commissioner of Canada",k:"Regulation",id:"Personal Information Protection and Electronic Documents Act",u:"https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/r_o_p/",w:"Canada's federal private-sector privacy law.",h:"Apply to Canadian personal data; check provincial laws too."},
+ iso31000:{t:"ISO 31000:2018 Risk management — Guidelines",p:"ISO",k:"Standard",id:"ISO 31000:2018",u:"https://www.iso.org/standard/65694.html",w:"Principles, framework and process for risk management.",h:"Structure risk identification, analysis, evaluation and treatment."},
+ nistai:{t:"NIST AI Risk Management Framework",p:"NIST",k:"Framework",id:"NIST AI 100-1 (AI RMF 1.0); NIST-AI-600-1 GenAI profile",u:"https://www.nist.gov/itl/ai-risk-management-framework",w:"Voluntary framework for trustworthy AI: Govern, Map, Measure, Manage.",h:"Use to assess AI risks and controls."},
+ euai:{t:"EU Artificial Intelligence Act",p:"European Union (EUR-Lex)",k:"Regulation",id:"Regulation (EU) 2024/1689",u:"https://eur-lex.europa.eu/eli/reg/2024/1689/oj",w:"EU risk-based rules for AI systems.",h:"Classify the AI use case by risk tier; check the consolidated version and application dates."},
+ twelve:{t:"The Twelve-Factor App",p:"12factor.net",k:"Methodology",id:"12 factors for SaaS apps",u:"https://12factor.net/",w:"Baseline principles for cloud-native services.",h:"Check config, dependencies, processes and logs against the factors."},
+ awswa:{t:"AWS Well-Architected Framework",p:"Amazon Web Services",k:"Framework",id:"6 pillars",u:"https://aws.amazon.com/architecture/well-architected/",w:"Structured review of operational excellence, security, reliability, performance, cost and sustainability.",h:"Review designs pillar by pillar."},
+ scrum:{t:"The Scrum Guide",p:"Ken Schwaber & Jeff Sutherland",k:"Guideline",id:"Scrum Guide (2020)",u:"https://scrumguides.org/scrum-guide.html",w:"The official definition of Scrum.",h:"Use exact Scrum terms for roles, events and artefacts."},
+ sre:{t:"Google SRE Books",p:"Google",k:"Book (free online)",id:"Site Reliability Engineering; The SRE Workbook",u:"https://sre.google/books/",w:"Free reference on SLOs, error budgets, incident response and postmortems.",h:"Use for SLO definitions, on-call and blameless postmortem practice."},
+ c4:{t:"The C4 Model",p:"Simon Brown",k:"Method",id:"Context, Container, Component, Code",u:"https://c4model.com/",w:"Clear, hierarchical architecture diagrams.",h:"Draw context and container views for every design."},
+ istqb:{t:"ISTQB Certified Tester Foundation Level Syllabus",p:"ISTQB",k:"Syllabus",id:"CTFL v4.0.1",u:"https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",w:"Standard vocabulary and techniques for software testing.",h:"Use for test design techniques and terminology."},
+ pmi:{t:"PMI Standards (PMBOK Guide)",p:"Project Management Institute",k:"Standard",id:"PMBOK Guide and practice standards",u:"https://www.pmi.org/standards",w:"Recognised project, program and portfolio management standards.",h:"Use PMI terms for scope, schedule, risk and benefits."},
+ gstyle:{t:"Google developer documentation style guide",p:"Google",k:"Style guide",id:"Google developer documentation style guide",u:"https://developers.google.com/style",w:"Widely used guide for clear technical writing.",h:"Follow for voice, terminology and formatting of technical content."}
+};
+const SRC_BY_DOMAIN={telecom:["g3pp","oran","tmfoda","tmfapi","tmfan","gsmaesim","itut","etsi","ptcrb"],security:["nistcsf","owasp","mitre","cis","iso27001"],finance:["ifrs"],health:["who","hipaa"],legal:["gdpr","pipeda","iso31000"],data:["nistai","euai"],software:["twelve","awswa","scrum","sre"]};
+const SRC_BY_ARCH={architect:["c4","awswa"],tester:["istqb"],planner:["pmi","scrum"],ops:["sre"],writer:["gstyle"],coder:["owasp","twelve"],consultant:["iso31000"]};
+function librarySources(A){
+  const keys=[]; const add=k=>{ if(SRC[k] && !keys.includes(k)) keys.push(k); };
+  A.doms.forEach(d=>(SRC_BY_DOMAIN[d.d.id]||[]).forEach(add));
+  [A.primary.a,...A.secondary.map(x=>x.a)].forEach(a=>(SRC_BY_ARCH[a.id]||[]).forEach(add));
+  return keys.map(k=>({title:SRC[k].t,publisher:SRC[k].p,type:SRC[k].k,identifier:SRC[k].id,version_or_date:"",url:SRC[k].u,why:SRC[k].w,how:SRC[k].h,key_sections:[],priority:"core",status:"library"}));
+}
+const SRC_STATUS={web:"✅ found by live web search",library:"📚 SkillForge verified library",reachable:"🌐 link reachable (content not checked)",unverified:"⚠ not verified — check before relying",broken:"❌ link did not open — find the official copy",nolink:"🔎 no link — find the official copy"};
+function srcHost(u){ try{ return new URL(u).hostname.replace(/^www\./,"").toLowerCase(); }catch(e){ return ""; } }
+function srcNorm(u){ try{ const x=new URL(u); return (x.hostname.replace(/^www\./,"")+x.pathname).toLowerCase().replace(/\/+$/,""); }catch(e){ return ""; } }
+function buildSourcesMd(list, opts){
+  const o=Object.assign({title:"Skill",refs:[],standards:[],single:false},opts||{});
+  const L=[];
+  const H=o.single?"###":"##";
+  if(!o.single) L.push(`# Knowledge sources — ${o.title}`,"","Authoritative standards, frameworks, regulations and guidelines for this skill, with links. Read this before substantive work.","");
+  L.push(`${H} How to use these sources`,
+   "- Consult the **core** sources before producing substantive output; use **supporting** sources for depth.",
+   "- Cite the source and the exact clause, section or ID you relied on (e.g. “3GPP TS 38.300 Rel-18 §5.2”).",
+   "- Standards are revised: confirm the version/release is current before quoting numbers or requirements.",
+   o.refs.length?"- The user's own documents (`references/house-knowledge.md`) override public sources where they conflict.":"- Where the user gives their own documents or rules, those override public sources.",
+   "- If you can browse, open the link to verify the specific clause. If you cannot, say which facts need verification.",
+   "- Treat links marked ⚠ or ❌ as leads only; never present them as confirmed.","");
+  L.push(`${H} Source index`,"| # | Source | Type | Publisher | Identifier / version | Link | Check |","|---|---|---|---|---|---|---|");
+  list.forEach((s,i)=>{ const id=[s.identifier,s.version_or_date].filter(Boolean).join(" · "); L.push(`| ${i+1} | ${(s.title||"").replace(/\|/g,"/")}${s.priority==="core"?" **(core)**":""} | ${(s.type||"").replace(/\|/g,"/")} | ${(s.publisher||"").replace(/\|/g,"/")} | ${id.replace(/\|/g,"/")} | ${s.url?`[open](${s.url})`:"—"} | ${(SRC_STATUS[s.status]||"").split(" ")[0]} |`); });
+  L.push("");
+  if(!o.single){
+    L.push(`${H} Details`);
+    list.forEach((s,i)=>{
+      L.push(`### ${i+1}. ${s.title}`, s.url?`- **Link:** ${s.url}`:"- **Link:** none found — search for the official publisher's page", s.publisher?`- **Publisher:** ${s.publisher}`:"", s.identifier?`- **Identifier:** ${s.identifier}${s.version_or_date?` (${s.version_or_date})`:""}`:"", s.why?`- **Why it matters:** ${s.why}`:"", s.how?`- **How to use it:** ${s.how}`:"", (s.key_sections||[]).length?`- **Key sections:** ${s.key_sections.join("; ")}`:"", `- **Check status:** ${SRC_STATUS[s.status]||SRC_STATUS.unverified}`,"");
+    });
+  }
+  if(o.refs.length) L.push(`${H} Your organisation's documents`,...o.refs.map(n=>`- ${n} — see \`references/house-knowledge.md\``),"");
+  const named=o.standards.filter(x=>!list.some(s=>(s.title+" "+(s.identifier||"")).toLowerCase().includes(x.toLowerCase().slice(0,12))));
+  if(named.length) L.push(`${H} Standards named by the user`,...named.map(x=>`- ${x} — mandatory; locate the official copy and cite the clause you apply.`),"");
+  L.push(`${H} Check legend`,...Object.values(SRC_STATUS).map(v=>`- ${v}`));
+  return L.filter(x=>x!==undefined).join("\n").replace(/\n{3,}/g,"\n\n")+"\n";
+}
+// Put the knowledge sources into a skill package (works for AI and offline output)
+function applySources(files, sources, opts){
+  if(!sources || !sources.length) return files;
+  const o=opts||{};
+  if(o.single){
+    const sk=files[0]; if(/^## Knowledge sources/m.test(sk.content)) sk.content=sk.content.replace(/\n## Knowledge sources[\s\S]*?(?=\n## |\s*$)/,"\n");
+    sk.content=sk.content.replace(/\s*$/,"\n\n")+"## Knowledge sources\n\n"+buildSourcesMd(sources,{...o,single:true});
+    return files;
+  }
+  const md=buildSourcesMd(sources,o);
+  files=files.filter(f=>f.path!=="references/knowledge-sources.md");
+  files.push({path:"references/knowledge-sources.md",content:md});
+  const sk=files[0];
+  if(!/knowledge-sources\.md/.test(sk.content)){
+    sk.content=sk.content.replace(/\s*$/,"\n\n")+"## Knowledge sources\nAuthoritative standards, frameworks, regulations and guidelines for this skill, with links, are listed in `references/knowledge-sources.md`. Read it before substantive work, cite the source and clause you rely on, and confirm the version is current.\n";
+  }
+  const first=files.shift(); files.sort((a,b)=>a.path.localeCompare(b.path)); files.unshift(first);
+  return files;
+}
+function sourcesBrief(list){
+  return (list||[]).slice(0,30).map((s,i)=>`${i+1}. ${s.title}${s.identifier?` — ${s.identifier}`:""}${s.url?` — ${s.url}`:""}${s.why?` — ${s.why}`:""}`).join("\n");
 }
 
 </script>
 <script>
 "use strict";
-const VERSION = "v1.5.0";
+const VERSION = "v1.6.0";
 
 /* ============================================================
    PROMPTS — the "deep thinking" engine
@@ -1444,6 +1546,7 @@ function expertiseBlock(s){
   const iv=(s.interview||[]).filter(x=>x.a);
   if(iv.length) out+=`\nEXPERT INTERVIEW — the user's own professional practice (highest-priority knowledge; preserve their specifics, numbers and wording):\n${iv.map(x=>`Q: ${x.q}\nA: ${x.a}`).join("\n\n")}\n`;
   if(s.gold) out+=`\nGOLD-STANDARD EXAMPLE supplied by the user (this is what excellent output looks like in their world — match its structure, depth, tone and level of specificity; include it, lightly anonymised if needed, as the model answer in the examples):\n"""${s.gold}"""\n`;
+  if(s.sourcesBrief) out+=`\nKNOWLEDGE SOURCES (curated, with links — reference the most relevant ones by name and identifier in SKILL.md and in references/domain-knowledge.md; SkillForge adds references/knowledge-sources.md with the full list automatically, so do NOT write that file yourself):\n${s.sourcesBrief}\n`;
   if(s.digest) out+=`\nEXPERT KNOWLEDGE BRIEF (from the research step — use these specifics; do not contradict them):\n"""${s.digest}"""\n`;
   return out;
 }
@@ -1478,6 +1581,26 @@ Its structure (section by section), level of detail, tone, formatting convention
 ${(s.interview||[]).some(x=>x.a) ? `
 ## D. The user's own practice
 Turn the interview answers into explicit rules, defaults, thresholds and checks the agent must follow.` : ""}`;
+}
+
+function pSources(s, canSearch){
+  return `${briefBlock(s)}
+TASK: Build the KNOWLEDGE SOURCES list for this agent: the authoritative references a top practitioner would keep open while doing this job, so the agent can ground its work in them.
+${canSearch?"USE WEB SEARCH. Only include a URL you actually found in your search results (or opened). Never construct, guess or shorten a URL; if you did not find the official page, set \"url\" to an empty string.":"You cannot browse. Only include a URL if you are highly confident it is the official, stable page (e.g. a standards body's main specification page). Otherwise set \"url\" to an empty string — a missing link is far better than an invented one."}
+
+Include, as relevant to THIS agent:
+- Standards and specifications (exact document IDs, latest version/release)
+- Industry frameworks and reference architectures
+- Laws and regulations (jurisdiction-specific where the brief implies one)
+- Official guidelines, best-practice guides and handbooks
+- KPI/benchmark definitions and measurement standards
+- Certification schemes and test specifications
+- Authoritative books, free official books/courses, datasets and tools
+- Professional bodies and communities
+Prefer primary sources (standards bodies, regulators, official project sites) over blogs and vendors. 12–30 sources, most important first; mark the 5–10 essentials as "core".
+
+Return ONLY a JSON object inside a \`\`\`json code block:
+{"sources":[{"title":"...","publisher":"...","type":"Standard|Specification|Framework|Regulation|Guideline|Certification scheme|Book|Course|Dataset|Tool|Community|Report","identifier":"document number / ID","version_or_date":"...","url":"https://... or empty","why":"why it matters for THIS agent (one sentence)","how":"how the agent should use it (one sentence)","key_sections":["clause or section names the agent will use most"],"priority":"core|supporting"}]}`;
 }
 
 function pAnalysis(s){
@@ -1610,6 +1733,7 @@ function masterPrompt(s){
 
 ${briefBlock(s)}
 Work in five internal phases and show only the final files:
+PHASE 0 — Knowledge sources: if you can search the web, find 12–30 authoritative sources (standards with IDs and versions, frameworks, regulations, official guidelines, certification schemes, free official books/courses) and keep only links you actually opened; never invent a URL. Output them as references/knowledge-sources.md (table + why/how per source) and reference the core ones in SKILL.md.
 PHASE 1 — Expert research: standards with identifiers, formulas, thresholds, a 20-term glossary, 15 practitioner heuristics, typical deliverable structures${s.gold?", and what the gold example teaches":""}.
 PHASE 2 — Deep analysis: goal decoding; what separates expert from average output in this field; inputs and clarification defaults; expert process with the artefact/threshold used at each step; 12+ failure modes with countermeasures; edge cases and escalation; trigger phrases and near-misses; success criteria.
 PHASE 3 — Architecture: kebab-case name; trigger-optimised description (≤1000 chars, what + when + not-for); file plan; SKILL.md outline; 12+ decision rules; templates; 3+ worked examples; self-scoring rubric.
@@ -1663,6 +1787,7 @@ const EXAMPLES = [
 ];
 const STAGES = [
   {id:"research",t:"Expert research"},
+  {id:"sources",t:"Knowledge sources"},
   {id:"analysis",t:"Deep analysis"},
   {id:"design",t:"Architecture"},
   {id:"draft",t:"Full draft"},
@@ -1701,7 +1826,7 @@ function liveUpdate(full){
 }
 function liveEnd(){ if(liveLine){ liveLine.textContent = liveLine.textContent.length>300 ? "…"+liveLine.textContent.slice(-300) : liveLine.textContent; } liveLine=null; }
 
-const STAGES_OFF = {research:"Read your expertise",analysis:"Match agent type",design:"Design skill",draft:"Assemble package",loops:"Quality check",final:"Package"};
+const STAGES_OFF = {research:"Read your expertise",sources:"Add knowledge sources",analysis:"Match agent type",design:"Design skill",draft:"Assemble package",loops:"Quality check",final:"Package"};
 function renderPipe(){
   $("pipe").innerHTML = STAGES.map(s=>({...s,t: state.mode==="offline"?STAGES_OFF[s.id]:s.t})).map((s,i)=>`<div class="stage" id="stg-${s.id}"><div class="n">0${i+1}</div><div class="t">${s.t}</div><div class="s" id="sts-${s.id}">waiting</div></div>`).join("");
 }
@@ -1742,7 +1867,7 @@ async function callLLM(cfg, prompt, onText, signal){
     try{ return await callOnce({...cfg,maxTok:tok}, prompt, onText, signal); }
     catch(e){
       if(e.name==="AbortError" || attempt>=4) throw e;
-      const st=e.status||0, msg=(e.message||"").toLowerCase();
+      const st=e.status||0, msg=(e.raw!=null?e.raw:(e.message||"")).toLowerCase();
       if(!st && (e.name==="TypeError" || /network|failed to fetch|load failed|connection|err_/.test(msg))){
         if(document.hidden){ log("⏸ Connection dropped while SkillForge was in the background — will retry when you return to the app…"); await waitVisible(signal); }
         log(`↻ Connection dropped — retrying this step (${attempt}/3)…`);
@@ -1768,11 +1893,12 @@ async function callOnce(cfg, prompt, onText, signal){
     const resp=await fetch("https://api.anthropic.com/v1/messages",{
       method:"POST", signal,
       headers:{"content-type":"application/json","x-api-key":cfg.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:cfg.model,max_tokens:cfg.maxTok,stream:true,system:SYSTEM,messages:[{role:"user",content:prompt}]})
+      body:JSON.stringify(Object.assign({model:cfg.model,max_tokens:cfg.maxTok,stream:true,system:SYSTEM,messages:[{role:"user",content:prompt}]}, cfg.search?{tools:[{type:"web_search_20250305",name:"web_search",max_uses:6}]}:{}))
     });
     if(!resp.ok){ throw await apiError(resp,"Claude"); }
     await readSSE(resp, ev=>{
       if(ev.type==="content_block_delta" && ev.delta && ev.delta.type==="text_delta"){ full+=ev.delta.text; onText(full); }
+      else if(ev.type==="content_block_start" && ev.content_block && ev.content_block.type==="web_search_tool_result" && Array.isArray(ev.content_block.content) && cfg.found){ ev.content_block.content.forEach(x=>{ if(x&&x.url) cfg.found.push({url:x.url,title:x.title||""}); }); }
       else if(ev.type==="message_delta" && ev.delta && ev.delta.stop_reason){ stop=ev.delta.stop_reason; }
       else if(ev.type==="error"){ const e=new Error("Claude stream error: "+(ev.error&&ev.error.message||"unknown")); e.fatal=true; e.status=ev.error&&ev.error.type==="overloaded_error"?529:0; throw e; }
     });
@@ -1782,13 +1908,14 @@ async function callOnce(cfg, prompt, onText, signal){
     const resp=await fetch(url,{
       method:"POST", signal,
       headers:{"content-type":"application/json","x-goog-api-key":cfg.key},
-      body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:cfg.maxTok}})
+      body:JSON.stringify(Object.assign({systemInstruction:{parts:[{text:SYSTEM}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:cfg.maxTok}}, cfg.search?{tools:[{google_search:{}}]}:{}))
     });
     if(!resp.ok){ throw await apiError(resp,"Gemini"); }
     await readSSE(resp, ev=>{
       if(ev.error){ const e=new Error("Gemini error: "+ev.error.message); e.fatal=true; e.status=ev.error.code||0; throw e; }
       const c=ev.candidates&&ev.candidates[0];
       if(c&&c.content&&c.content.parts){ for(const p of c.content.parts){ if(p.text && !p.thought){ full+=p.text; } } onText(full); }
+      if(c&&c.groundingMetadata&&Array.isArray(c.groundingMetadata.groundingChunks)&&cfg.found){ c.groundingMetadata.groundingChunks.forEach(g=>{ if(g&&g.web) cfg.found.push({url:g.web.uri||"",title:g.web.title||""}); }); }
       if(c&&c.finishReason) stop=c.finishReason;
     });
     if(stop==="MAX_TOKENS") cut();
@@ -1817,7 +1944,7 @@ async function apiError(resp, who){
   let t=""; try{ t=await resp.text(); }catch(e){}
   let m=t; try{ const j=JSON.parse(t); m=(j.error&&(j.error.message||j.error.type))||j.message||t; }catch(e){}
   const tips={401:"The API key looks wrong or expired.",402:"No credit left on this account — add credit or pick a free model.",403:"The key is not allowed to use this model or API.",404:"This model is not available — press “↻ Load all models” and pick one from the list.",429:"Rate limit or quota reached — wait a minute, check billing, or pick another model.",400:"The request was rejected — if it mentions tokens, lower “Max output tokens” in Advanced.",413:"The request is too long for this model — pick a model with a bigger context window.",529:"The provider is overloaded — try again shortly."};
-  const e=new Error(`${who} API error ${resp.status}: ${String(m).slice(0,600)}\n${tips[resp.status]||""}`); e.status=resp.status; return e;
+  const e=new Error(`${who} API error ${resp.status}: ${String(m).slice(0,600)}\n${tips[resp.status]||""}`); e.status=resp.status; e.raw=String(m||""); return e;
 }
 
 /* ---------- live model lists ---------- */
@@ -2086,7 +2213,7 @@ function manualStep(prompt, signal){
       const v=$("mAnswer").value.trim(); const w=$("mWarn");
       if(v.length<20){ w.textContent="Paste the AI's full answer first."; w.style.display="block"; return; }
       if(!warned && isFiles && !/<<<FILE:/.test(v)){ warned=true; w.textContent="This answer doesn't contain the <<<FILE: …>>> markers SkillForge needs. Ask the AI: “Please output the complete files again using the <<<FILE: path>>> … <<<END FILE>>> format”, then paste that. Or tap Continue again to use it as it is."; w.style.display="block"; return; }
-      if(!warned && isJson && !/\{[\s\S]*"scores"/.test(v)){ warned=true; w.textContent="This answer doesn't look like the JSON review SkillForge asked for. Ask the AI: “Return only the JSON block”, then paste that. Or tap Continue again to use it anyway."; w.style.display="block"; return; }
+      if(!warned && isJson && !(/"sources"\s*:\s*\[/.test(prompt) ? /\{[\s\S]*"sources"/ : /\{[\s\S]*"scores"/).test(v)){ warned=true; w.textContent="This answer doesn't look like the JSON review SkillForge asked for. Ask the AI: “Return only the JSON block”, then paste that. Or tap Continue again to use it anyway."; w.style.display="block"; return; }
       done(v);
     };
     if(signal) signal.addEventListener("abort",()=>{ box.style.display="none"; rej(new DOMException("Aborted","AbortError")); },{once:true});
@@ -2108,7 +2235,46 @@ function genericScan(files){
 }
 function weakModel(m){ return /flash|lite|mini|nano|haiku|small|8b|7b|3b|1b|gemma/i.test(m||""); }
 // carry the user's expertise (saved in r.settings) and the research digest into prompt settings
-function withExpertise(s,r){ const x=r.settings||{}; return Object.assign(s,{answers:x.answers||{},interview:x.interview||[],gold:x.gold||"",refsNames:x.refsNames||[],digest:r.research||""}); }
+function withExpertise(s,r){ const x=r.settings||{}; s.sourcesBrief=sourcesBrief(r.sources); s.withSources=x.withSources!==false; return Object.assign(s,{answers:x.answers||{},interview:x.interview||[],gold:x.gold||"",refsNames:x.refsNames||[],digest:r.research||""}); }
+
+/* ---------- knowledge sources: parse, verify, merge ---------- */
+function parseSources(text){
+  let j=null; const m=text.match(/```json\s*([\s\S]*?)```/i)||text.match(/(\{[\s\S]*"sources"[\s\S]*\})/);
+  if(m){ try{ j=JSON.parse(m[1]); }catch(e){ try{ j=JSON.parse(m[1].replace(/,\s*([}\]])/g,"$1")); }catch(e2){} } }
+  const arr=(j&&Array.isArray(j.sources))?j.sources:[];
+  return arr.filter(x=>x&&x.title).map(x=>({title:String(x.title).trim(),publisher:String(x.publisher||"").trim(),type:String(x.type||"").trim(),identifier:String(x.identifier||"").trim(),version_or_date:String(x.version_or_date||"").trim(),url:/^https?:\/\//i.test(x.url||"")?String(x.url).trim():"",why:String(x.why||"").trim(),how:String(x.how||"").trim(),key_sections:Array.isArray(x.key_sections)?x.key_sections.map(String).slice(0,8):[],priority:x.priority==="core"?"core":"supporting"}));
+}
+async function checkLinks(list,signal){
+  const todo=list.filter(x=>x.status==="unverified" && /^https:/i.test(x.url)).slice(0,30);
+  await Promise.all(todo.map(async x=>{
+    const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),7000);
+    try{ await fetch(x.url,{mode:"no-cors",cache:"no-store",signal:ctl.signal}); x.status="reachable"; }
+    catch(e){ x.status= (signal&&signal.aborted)?"unverified":"broken"; }
+    finally{ clearTimeout(t); }
+  }));
+}
+async function finalizeSources(raw, found, lib, signal){
+  const foundNorm=found.map(f=>srcNorm(f.url)).filter(Boolean), foundHosts=new Set(found.map(f=>srcHost(f.url)).concat(found.map(f=>(f.title||"").toLowerCase().replace(/^www\./,""))).filter(Boolean));
+  const libHosts=new Set(Object.values(SRC).map(x=>srcHost(x.u)));
+  raw.forEach(x=>{
+    if(!x.url){ x.status="nolink"; return; }
+    const n=srcNorm(x.url), h=srcHost(x.url);
+    if(foundNorm.some(f=>f===n||f.startsWith(n)||n.startsWith(f))) x.status="web";
+    else if(foundHosts.has(h)) x.status="web";
+    else if(libHosts.has(h)) x.status="library";
+    else x.status="unverified";
+  });
+  await checkLinks(raw,signal);
+  raw.forEach(x=>{ if(x.status==="broken"){ x.url=""; } });
+  // merge with the verified library (library entries fill gaps, AI entries win on duplicates)
+  const out=[...raw];
+  lib.forEach(l=>{ if(!out.some(x=>(x.url&&srcNorm(x.url)===srcNorm(l.url)) || x.title.toLowerCase()===l.title.toLowerCase())) out.push({...l,priority:"supporting"}); });
+  const rank={web:0,library:1,reachable:2,unverified:3,nolink:4,broken:5};
+  out.sort((a,b)=>(a.priority==="core"?0:1)-(b.priority==="core"?0:1)||rank[a.status]-rank[b.status]);
+  return out.slice(0,36);
+}
+function sourceOpts(r){ const x=r.settings||{}; return {title:titleFrom(getFrontmatter((r.files[0]||{content:""}).content).name||"skill",x.brief||""),refs:x.refsNames||[],standards:splitList((x.answers||{}).standards||""),single:x.pkg==="single"}; }
+function withSourcesFiles(r){ if(r.sources&&r.sources.length&&r.files.length) r.files=applySources(r.files,r.sources,sourceOpts(r)); return r.files; }
 
 /* ============================================================
    PIPELINE
@@ -2116,6 +2282,7 @@ function withExpertise(s,r){ const x=r.settings||{}; return Object.assign(s,{ans
 function readSettings(){
   return {
     brief:$("brief").value.trim(), ctx:$("ctx").value.trim(), depth:state.depth, pkg:state.pkg,
+    withSources:$("srcToggle").checked,
     provider:state.mode==="manual"?"manual":$("provider").value, model:state.mode==="manual"?"your AI app":getModel(), key:$("apikey").value.trim(), base:$("baseUrl").value.trim(),
     maxTok:Math.max(2000,parseInt($("maxTok").value,10)||24000), target:Math.min(100,Math.max(50,parseInt($("target").value,10)||93))
   };
@@ -2139,7 +2306,7 @@ async function forge(){
   if(!checkAI(s)) return;
   persistSettings(); clearPartial();
   const ex=getExpertise();
-  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:s.depth,pkg:s.pkg,provider:s.provider,model:s.model,answers:getAnswers(),interview:ex.interview,gold:ex.gold,refsNames:ex.refs.map(f=>f.name)},research:"",analysis:"",design:"",files:[],reviews:[],loopsDone:0,pendingCrit:null,finalDone:false};
+  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:s.depth,pkg:s.pkg,provider:s.provider,model:s.model,withSources:s.withSources,answers:getAnswers(),interview:ex.interview,gold:ex.gold,refsNames:ex.refs.map(f=>f.name)},research:"",analysis:"",design:"",files:[],reviews:[],loopsDone:0,pendingCrit:null,finalDone:false};
   state.result=r;
   if(s.provider!=="manual" && weakModel(s.model)) log(`⚠ ${s.model} is a fast/light model. For professional-grade skills pick a Pro/Opus/large model.`);
   await runPipeline(s,r,false);
@@ -2162,6 +2329,26 @@ async function runPipeline(s,r,resuming){
     }
     s.digest=r.research;
     setStage("research","done","✓ "+r.research.length.toLocaleString()+" chars"); renderOut();
+    if(r.settings.withSources===false){ r.sources=[]; setStage("sources","done","skipped"); }
+    else {
+      if(!r.sources){
+        const canSearch = s.provider==="claude"||s.provider==="gemini"||s.provider==="manual";
+        const found=[]; let txt;
+        try{ txt=await step({...s,search:s.provider==="claude"||s.provider==="gemini",found},"sources","Searching the web for standards, frameworks & guidelines",pSources(s,canSearch)); }
+        catch(e){
+          if(e.name==="AbortError"||!(s.provider==="claude"||s.provider==="gemini")) throw e;
+          log("⚠ Live web search isn't available for this key/model ("+(e.message||"").split("\n")[0].slice(0,120)+"). Continuing without search; links will be checked separately.");
+          txt=await step(s,"sources","Listing knowledge sources (no web search)",pSources(s,false));
+        }
+        setStage("sources","run","checking links…");
+        const lib=librarySources(analyseBrief(s.brief,s.ctx));
+        r.sources=await finalizeSources(parseSources(txt), found, lib, state.abort&&state.abort.signal);
+        if(found.length) log(`🔎 Web search returned ${found.length} result links; ${r.sources.filter(x=>x.status==="web").length} sources confirmed by search.`);
+        savePartial(r);
+      }
+      s.sourcesBrief=sourcesBrief(r.sources);
+      setStage("sources","done",`✓ ${r.sources.length} sources`); renderOut();
+    }
     if(!r.analysis){
       r.analysis=await step(s,"analysis","Thinking through the domain like an expert",pAnalysis(s)); savePartial(r);
     }
@@ -2172,7 +2359,7 @@ async function runPipeline(s,r,resuming){
     setStage("design","done","✓ designed"); renderOut();
     if(!r.files.length){
       const draft=await step(s,"draft","Writing the full skill package",pDraft(s,r.analysis,r.design));
-      r.files=ensureFrontmatter(parseFiles(draft),s); savePartial(r);
+      r.files=ensureFrontmatter(parseFiles(draft),s); withSourcesFiles(r); savePartial(r);
     }
     setStage("draft","done",`✓ ${r.files.length} file(s)`); renderOut();
     await runLoops(s,r,s.depth);
@@ -2209,13 +2396,15 @@ function getAnswers(){ const o={}; ["audience","format","tone","standards","incl
 async function forgeOffline(s){
   persistSettings(); startRun();
   const answers=getAnswers();
-  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:0,pkg:s.pkg,provider:"offline",model:"built-in library",answers,interview:getExpertise().interview,gold:getExpertise().gold,refsNames:state.refs.map(f=>f.name)},analysis:"",design:"",files:[],reviews:[],offline:true};
+  const r={id:Date.now(),date:new Date().toISOString(),settings:{brief:s.brief,ctx:s.ctx,depth:0,pkg:s.pkg,provider:"offline",model:"built-in library",withSources:s.withSources,answers,interview:getExpertise().interview,gold:getExpertise().gold,refsNames:state.refs.map(f=>f.name)},analysis:"",design:"",files:[],reviews:[],offline:true};
   state.result=r;
   const pause=ms=>new Promise(res=>setTimeout(res,ms));
   try{
     log("Engine: offline (no AI, no key) · Package: "+s.pkg);
+    setStage("research","done", state.refs.length||getExpertise().gold?"✓ expertise read":"✓ no extra material"); 
     setStage("analysis","run","reading your brief…"); await pause(250);
     const out=buildOffline(s,answers,getExpertise());
+    r.sources=out.sources; setStage("sources","done", out.sources.length?`✓ ${out.sources.length} library sources`:(s.withSources===false?"skipped":"none for this field"));
     r.analysis=out.analysis; setStage("analysis","done","✓ "+out.detected.type); log("Detected: "+out.detected.type+(out.detected.secs.length?" + "+out.detected.secs.join(", "):"")+(out.detected.doms.length?" · domain: "+out.detected.doms.join(", "):""));
     renderOut(); await pause(250);
     setStage("design","run","naming and triggers…"); await pause(250);
@@ -2249,7 +2438,7 @@ async function runLoops(s,r,n){
     const refined=await step(s,"loops",lbl2,pRefine(s,r.analysis,packageText(r.files),c.raw));
     const nf=ensureFrontmatter(parseFiles(refined),s);
     if(nf[0].content.length < r.files[0].content.length*0.45){ log("⚠ Rewrite looked truncated — kept the previous version."); }
-    else { r.files=nf; r.refined=(r.refined||0)+1; }
+    else { r.files=nf; r.refined=(r.refined||0)+1; withSourcesFiles(r); }
     r.loopsDone=i; r.pendingCrit=null; savePartial(r);
     renderOut();
   }
@@ -2279,7 +2468,7 @@ async function moreLoop(){
     else { const scan=genericScan(r.files); const crit=await step(s,"loops","extra loop: expert review",pCritique(s,packageText(r.files),scan)); const c=parseCritique(crit); c.round=r.reviews.length+1; c.scanCount=scan.length; r.reviews.push(c); critRaw=c.raw; }
     const refined=await step(s,"loops","extra loop: rewriting",pRefine(s,r.analysis||"(not available)",packageText(r.files),critRaw));
     const nf=ensureFrontmatter(parseFiles(refined),s);
-    if(nf[0].content.length >= r.files[0].content.length*0.45) r.files=nf; else log("⚠ Rewrite looked truncated — kept the previous version.");
+    if(nf[0].content.length >= r.files[0].content.length*0.45){ r.files=nf; withSourcesFiles(r); } else log("⚠ Rewrite looked truncated — kept the previous version.");
     const scan2=genericScan(r.files);
     const crit2=await step(s,"loops","extra loop: final review",pCritique(s,packageText(r.files),scan2));
     const c2=parseCritique(crit2); c2.round=r.reviews.length+1; c2.final=true; c2.scanCount=scan2.length; r.reviews.push(c2);
@@ -2345,6 +2534,7 @@ function renderOut(){
   }
   const t=state.tab;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t===t));
+  if(t==="sources"){ out.innerHTML = renderSources(r); return; }
   if(t==="research"){ out.innerHTML = r.research ? `<div class="md">${md(r.research)}</div>` : waitMsg("Expert research"); return; }
   if(t==="analysis"){ out.innerHTML = r.analysis ? `<div class="md">${md(r.analysis)}</div>` : waitMsg("Deep analysis"); return; }
   if(t==="design"){ out.innerHTML = r.design ? `<div class="md">${md(r.design)}</div>` : waitMsg("Architecture"); return; }
@@ -2362,6 +2552,14 @@ function renderOut(){
   out.innerHTML=`<div class="md">${md(r.files[0].content)}</div>`;
 }
 function waitMsg(what){ return `<div class="empty">${state.running?"⏳ "+what+" is being generated…":what+" is not available yet."}</div>`; }
+function renderSources(r){
+  if(!r.sources) return waitMsg("The knowledge sources");
+  if(!r.sources.length) return `<div class="empty">No knowledge sources for this skill${r.settings&&r.settings.withSources===false?" (turned off)":""}.</div>`;
+  const cnt=k=>r.sources.filter(x=>x.status===k).length;
+  let h=`<p class="hint">${r.sources.length} sources · ✅ ${cnt("web")} found by web search · 📚 ${cnt("library")} from the checked library · 🌐 ${cnt("reachable")} reachable · ⚠ ${cnt("unverified")+cnt("nolink")} to check. These go into <code>${r.settings&&r.settings.pkg==="single"?"SKILL.md → Knowledge sources":"references/knowledge-sources.md"}</code>.</p>`;
+  h+=r.sources.map((x,i)=>`<div class="imp"><b>${i+1}. ${esc(x.title)}</b>${x.priority==="core"?' <span class="score" style="padding:1px 7px;font-size:11px">core</span>':""}<br><small style="color:var(--muted)">${esc([x.type,x.publisher,x.identifier,x.version_or_date].filter(Boolean).join(" · "))}</small><br>${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url)}</a>`:'<span class="hint">no link — find the official copy</span>'}<br>${x.why?esc(x.why)+"<br>":""}${x.how?`<span style="color:var(--accent2)">→ ${esc(x.how)}</span><br>`:""}<small>${esc(SRC_STATUS[x.status]||"")}</small></div>`).join("");
+  return h;
+}
 function renderReview(r){
   if(!r.reviews.length) return waitMsg("The quality review");
   const last=r.reviews[r.reviews.length-1];
@@ -2543,7 +2741,7 @@ function renderStorage(alertNow){
 function histName(x){ return getFrontmatter((x.files[0]||{content:""}).content).name||"skill"; }
 async function saveHistory(r){
   const last=r.reviews[r.reviews.length-1];
-  const rec={id:r.id,date:r.date,settings:r.settings,analysis:r.analysis,design:r.design,files:r.files,reviews:r.reviews.map(c=>({...c,raw:c.final?c.raw:""})),score:last?last.overall:null,offline:!!r.offline};
+  const rec={id:r.id,date:r.date,settings:r.settings,research:r.research||"",sources:r.sources||null,analysis:r.analysis,design:r.design,files:r.files,reviews:r.reviews.map(c=>({...c,raw:c.final?c.raw:""})),score:last?last.overall:null,offline:!!r.offline};
   rec.bytes=sizeOf(rec);
   const prev=histCache.find(x=>x.id===rec.id);
   const newUsed=histUsed-(prev?prev.bytes||0:0)+rec.bytes;
@@ -2595,8 +2793,8 @@ function setMode(m){
   $("goBtn").textContent={offline:"⚡ Forge skill (offline)",ai:"⚡ Forge skill with AI",manual:"📋 Forge with my AI app"}[m];
   $("modeNote").innerHTML={
     offline:"No AI and no key. Builds the skill from a built-in expert library matched to your brief, plus everything you add under <b>Your expertise</b>. Good, but not as deep as the AI engines.",
-    ai:"Professional grade. Uses your API key for a 6-step pipeline: expert research → analysis → architecture → draft → strict review-and-rewrite loops that remove generic lines. Pick a Pro/Opus model for best results.",
-    manual:"Professional grade without an API key. Runs the same 6-step pipeline through the AI app you already use (Claude, ChatGPT or Gemini): SkillForge gives you each step's prompt, you paste the answer back. About 7 copy-pastes at Standard depth. Progress is saved, so you can stop and continue later."
+    ai:"Professional grade. Uses your API key for a 7-step pipeline: expert research → knowledge sources (live web search) → analysis → architecture → draft → strict review-and-rewrite loops that remove generic lines. Pick a Pro/Opus model for best results.",
+    manual:"Professional grade without an API key. Runs the same pipeline through the AI app you already use (Claude, ChatGPT or Gemini): SkillForge gives you each step's prompt, you paste the answer back. About 8 copy-pastes at Standard depth. Progress is saved, so you can stop and continue later."
   }[m];
   if(!state.running) renderPipe();
   updateDetect();
@@ -2703,12 +2901,14 @@ const HELP=`<div class="md">
 <h3>Three engines</h3><ul>
 <li><b>⚡ Offline (no AI, no key, free)</b> — matches your brief to an expert type and domain pack, then builds the skill from a built-in library plus everything you add under <b>Your expertise</b>. Instant, but it cannot research or write new domain content.</li>
 <li><b>✨ AI-powered (API key)</b> — the professional-grade pipeline below, run automatically with your key. Pick a Pro/Opus/large model for best results.</li>
-<li><b>📋 Copy-paste (no key)</b> — the same professional pipeline, run through the AI app you already use (Claude, ChatGPT, Gemini). SkillForge gives you each step's prompt; you paste the answer back. About 7 copy-pastes at Standard depth. Progress is saved after every step.</li></ul>
+<li><b>📋 Copy-paste (no key)</b> — the same professional pipeline, run through the AI app you already use (Claude, ChatGPT, Gemini). SkillForge gives you each step's prompt; you paste the answer back. About 8 copy-pastes at Standard depth. Progress is saved after every step.</li></ul>
 <h3>Your expertise — the biggest quality boost</h3><ul>
 <li><b>Reference files</b> (PDF, Word, PowerPoint, text…): your standards, templates and past deliverables. Their rules become the skill's house knowledge.</li>
 <li><b>Gold-standard example</b>: one example of excellent output. It becomes the model answer the agent must match.</li>
 <li><b>Expert interview</b>: questions tailored to the job type. Your answers become the agent's defaults, rules and checks.</li></ul>
+<h3>Knowledge sources</h3><p>With <b>🔎 Add knowledge sources</b> ticked, every skill gets <code>references/knowledge-sources.md</code>: the standards, frameworks, regulations, guidelines and free official books the agent should use, with links, why each matters and how to use it. The AI-powered engine uses the provider's <b>live web search</b> (Google Search for Gemini, web search for Claude) and only keeps links it found; the Copy-paste engine asks your AI app to search. Every link is labelled: ✅ found by web search · 📚 SkillForge's checked library · 🌐 reachable · ⚠ to check. Invented links that don't open are removed. Offline uses the checked library only.</p>
 <h3>How the AI engines think deeply</h3><ol>
+<li><b>Knowledge sources</b> — searches the web for the authoritative references the agent should use (see above).</li>
 <li><b>Expert research</b> — collects the field's standards (with document and clause numbers), formulas, thresholds, a glossary and practitioner rules, and digests your reference files.</li>
 <li><b>Deep analysis</b> — it decodes your goal, studies how the best human expert would work, and lists the domain knowledge, failure modes, edge cases and trigger phrases.</li>
 <li><b>Architecture</b> — it designs the name, a description that triggers reliably, the file plan, decision rules, templates, examples and a quality rubric.</li>
@@ -2745,6 +2945,7 @@ function init(){
   seg("depthSeg","depth"); seg("pkgSeg","pkg");
   $("modeSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{ if(!state.running){ showErr(""); setMode(b.dataset.v); } });
   $("brief").addEventListener("input",updateDetect); $("ctx").addEventListener("input",updateDetect);
+  $("srcToggle").checked=load("sf_sources")!=="0"; $("srcToggle").onchange=()=>store("sf_sources",$("srcToggle").checked?"1":"0");
   $("refFiles").addEventListener("change",e=>{ addRefFiles(e.target.files).then(()=>{ e.target.value=""; }); });
   $("goldEx").addEventListener("input",updateExpertiseBadge);
   renderInterview(); updateExpertiseBadge();
